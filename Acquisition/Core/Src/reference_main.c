@@ -406,6 +406,9 @@ static void status(void *ctx)
     (void)snprintf(s, sizeof s, "IGN STATE %u / MCU SIGNAL %s / NO EXTERNAL FEEDBACK\r\n",
                    (unsigned)ignition.state, IgnitionPulse_IsRunning(NULL) ? "PULSE" : "LOW");
     emit(NULL, s);
+    (void)snprintf(s, sizeof s, "BENCH PA0 %s / 5000 ms EACH LEVEL\r\n",
+                   IgnitionPulse_BenchIsHigh() ? "HIGH" : "LOW");
+    emit(NULL, s);
     uint32_t mask = __get_PRIMASK();
     __disable_irq();
     st_capture sample = latest;
@@ -761,6 +764,7 @@ int main(void)
         fatal();
     st_debug_init(&debug, st_debug_uart_port(&uart));
     emit(NULL, "SwiftThrust ACQ REFERENCE; INFO / STATUS\r\n");
+    emit(NULL, "BENCH PA0 GPIO 5s HIGH / 5s LOW. MEASURE PA0 TO GND ONLY.\r\n");
     st_log_config cfg = {.adc_clock_hz = ST_REF_ADC_HZ,
                          .osr = ST_REF_ADC_OSR,
                          .rate_millihz = ST_REF_ADC_RATE_MILLIHZ,
@@ -784,6 +788,7 @@ int main(void)
     storage_init();
     sensor_init();
     server_init();
+    IgnitionPulse_BeginBench();
     if (!st_ads_hal_bind(&ads_hal, &ads_spi, ACQ_ADC_CS_PORT, ACQ_ADC_CS_PIN, HAL_GetTick, 20,
                          clock_ready))
         fatal();
@@ -817,6 +822,7 @@ int main(void)
     for (;;)
     {
         uint64_t us = st_reference_time_us(NULL);
+        IgnitionPulse_BenchPoll(now_ms(NULL));
         fast_service();
         us = st_reference_time_us(NULL);
         if (capture_owner && source_fault &&
