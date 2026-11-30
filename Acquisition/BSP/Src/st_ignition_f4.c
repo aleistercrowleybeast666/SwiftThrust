@@ -7,11 +7,7 @@
 #define IGNITION_PIN GPIO_PIN_0
 #define IGNITION_TIMER_HZ 1000000u
 #define IGNITION_TIMER_COUNTS (IGNITION_PULSE_MS * 1000u)
-/* Long enough for a DC multimeter to settle on each level. */
-#define IGNITION_BENCH_HALF_MS 5000u
 static volatile bool pulse_ready, pulse_fault;
-static bool bench_active, bench_level_high;
-static uint32_t bench_next_ms;
 
 void IgnitionPulse_FaultIsr(void)
 {
@@ -47,9 +43,6 @@ bool IgnitionPulse_IsRunning(void *ctx)
 IgnitionOutputResult IgnitionPulse_Start(void *ctx)
 {
     (void)ctx;
-    /* Bench owns PA0 as GPIO. A radio FIRE must not switch the timer back on. */
-    if (bench_active)
-        return IGNITION_OUTPUT_INVALID;
     if (!ST_OUTPUT_HARDWARE_ENABLED || !ST_OUTPUT_SAFETY_REVIEWED)
         return IGNITION_OUTPUT_INVALID;
     if (!pulse_ready || pulse_fault)
@@ -102,45 +95,5 @@ IgnitionOutputResult IgnitionPulse_Init(void)
     gpio.Alternate = GPIO_AF1_TIM2;
     HAL_GPIO_Init(IGNITION_PORT, &gpio);
     return IGNITION_OUTPUT_OK;
-}
-void IgnitionPulse_BeginBench(void)
-{
-    bench_active = true;
-    bench_level_high = false;
-    bench_next_ms = 0;
-    __HAL_RCC_GPIOA_CLK_ENABLE();
-    HAL_GPIO_WritePin(IGNITION_PORT, IGNITION_PIN, GPIO_PIN_RESET);
-    GPIO_InitTypeDef gpio = {.Pin = IGNITION_PIN,
-                             .Mode = GPIO_MODE_OUTPUT_PP,
-                             .Pull = GPIO_PULLDOWN,
-                             .Speed = GPIO_SPEED_FREQ_LOW};
-    HAL_GPIO_Init(IGNITION_PORT, &gpio);
-}
-void IgnitionPulse_BenchPoll(uint32_t now_ms)
-{
-    if (!bench_active)
-        return;
-    if (pulse_fault)
-    {
-        HAL_GPIO_WritePin(IGNITION_PORT, IGNITION_PIN, GPIO_PIN_RESET);
-        bench_level_high = false;
-        return;
-    }
-    if (bench_next_ms != 0 && (int32_t)(now_ms - bench_next_ms) < 0)
-        return;
-    bench_level_high = !bench_level_high;
-    HAL_GPIO_WritePin(IGNITION_PORT, IGNITION_PIN,
-                      bench_level_high ? GPIO_PIN_SET : GPIO_PIN_RESET);
-    if (pulse_fault)
-    {
-        HAL_GPIO_WritePin(IGNITION_PORT, IGNITION_PIN, GPIO_PIN_RESET);
-        bench_level_high = false;
-        return;
-    }
-    bench_next_ms = now_ms + IGNITION_BENCH_HALF_MS;
-}
-bool IgnitionPulse_BenchIsHigh(void)
-{
-    return bench_active && bench_level_high && !pulse_fault;
 }
 #endif
