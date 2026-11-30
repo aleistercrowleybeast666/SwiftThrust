@@ -4,7 +4,7 @@ import subprocess,tempfile,hashlib,json,datetime,sys
 sys.dont_write_bytecode=True
 from local_tools import executable
 R=Path(__file__).resolve().parents[1]
-V=R/'Acquisition/vendor/semtech_sx128x'
+V=R/'Acquisition/Middlewares/Third_Party/semtech_sx128x'
 C=r"""
 #include "sx128x.h"
 #include "sx128x_hal.h"

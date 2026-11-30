@@ -1,8 +1,16 @@
 # SwiftThrust R8 日志与无线协议入口
 
-无线的完整帧格式、身份、会话、事务、菜单及全部收发流程见 [R8协议](Models/LORA_PROTOCOL_R8.md)。R7旧无线格式不再接收，必须两端同时升级。原NV分区与STLOG001布局保留。
+无线的完整帧格式、身份、会话、事务、菜单及全部收发流程见 [R8协议](Models/LORA_PROTOCOL_R8.md)。R7 与 R8 无线升级需要两端同步，NV 区沿用原分区。
 
-## 2. TF日志：STLOG001
+## 1. TF 直写 TR_F
+
+采集板在 TF 卡根目录为每次采集排他新建 `DATA_000000.TXT`、`DATA_000001.TXT` 等文件。导入 Underline 时选择 **TR_F**，使用逗号和秒。文件是无表头的两列 ASCII 文本，每行含从首个有效样本开始的相对时间和有符号 ADS1220 原始码，两列之间用逗号分隔，行末为 CRLF。
+
+时间用六位小数保留有效样本的原始微秒间隔。无效、饱和或时间异常样本跳过，在 `LOG CHECK` 中计数，时间间隙保留。原始码可在 Underline 中按所用传感器进行校准。[Underline TR_F 格式](https://github.com/aleistercrowleybeast666/Underline_RETLDC/blob/351ab0b/docs/Data_Formats.md#tr_f--tr_p--tr_t-v1)
+
+STOP 等待剩余样本写入、同步和关闭成功后才确认。文本采集的 `LOG CHECK` 对照文件字节数和首尾有效样本。
+
+## 2. 旧 TF 日志 STLOG001
 
 ### 2.1 文件组成与CRC
 
@@ -93,7 +101,7 @@ ADS1220输入差分电压为`raw_CH0 × reference_uv / (8388608 × PGA_gain × 1
 
 ## 无线实现
 
-唯一R8基础编解码位于 `Acquisition/src/st_frame.c`，会话和普通事务位于 `st_link2.c`；输出策略复用该基础帧和事务ID，保留独立准入、限时授权、一次发送及结果查询。
+唯一R8基础编解码位于 `Acquisition/Modules/Src/st_frame.c`，会话和普通事务位于 `st_link2.c`；输出策略复用该基础帧和事务ID，保留独立准入、限时授权、一次发送及结果查询。
 
 R1参考格式的 `st_protocol.c` 只用于旧Host兼容回归，ReferenceApp接收路径仅接受R8。
 

@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from check_clock_fault import extract_function
-from local_tools import executable
+from local_tools import executable, model_include_flags
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +17,7 @@ def main():
     for board, define, handler in (
             ("Acquisition", "STM32F411xE", "USART2_IRQHandler"),
             ("Controller", "STM32G071xx", "USART1_IRQHandler")):
-        source = (ROOT / board / "board/reference_main.c").read_text()
+        source = (ROOT / board / "Core/Src/reference_main.c").read_text()
         callbacks = "\n".join(extract_function(source, signature) for signature in (
             "void " + handler + "(void)",
             "void HAL_UART_TxCpltCallback(UART_HandleTypeDef *h)",
@@ -31,10 +31,9 @@ def main():
                        "-Wextra", "-Werror", "-Wpedantic", "-Wconversion", "-Wshadow",
                        "-D" + define, "-DUART_MODEL_IRQ=" + handler,
                        "-I", str(temporary), "-I", str(ROOT / "Models/debug_uart_model"),
-                       "-I", str(ROOT / "Acquisition/include"),
-                       "-I", str(ROOT / "Acquisition/ports"),
-                       str(ROOT / "Acquisition/ports/st_debug_uart_hal.c"),
-                       str(ROOT / "Acquisition/src/st_debug.c"),
+                       *model_include_flags(ROOT),
+                       str(ROOT / "Acquisition/BSP/Src/st_debug_uart_hal.c"),
+                       str(ROOT / "Acquisition/Common/Src/st_debug.c"),
                        str(ROOT / "Models/test_debug_uart_hal.c"), "-o", str(exe)]
             subprocess.run(command, check=True, timeout=60)
             subprocess.run([str(exe)], check=True, timeout=10)

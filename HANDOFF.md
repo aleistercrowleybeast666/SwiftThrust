@@ -64,7 +64,7 @@ CubeMX已实际保存PA0单脉冲、PC0采样时间480周期；候选IOC时钟16
 - ARM：`python -B Models/check_eide_link.py`，真实EIDE native builder读取两份实际工程源清单；**F41147个C文件＋1个启动汇编、G07142个C文件＋1个启动汇编，均成功链接且无未解析符号**。报告`Models/eide_link_validation.log`，时间2026-10-20T05:21 UTC。
 - 本轮链接Flash/RAM：F411 **42,604/52,744 B**；G071 **38,616/7,288 B**。RAM含代表性静态上下文及链接脚本堆栈预留，未包含尚未接入的整板任务/运行栈，不是最终RAM或实时性证明。
 - 引脚/资源：`python -B Models/validate_candidates.py`，**22项通过**，需本机CubeMX数据库。候选IOC曾由CubeMX实际保存核对，无代码生成或依赖整包下载。
-- 两端`.eide/eide.yml`都有独立name/uid/output；打开`SwiftThrust.code-workspace`分别选目标构建。Custom烧录仅拒绝执行；不得将LINK_CHECK当成整板程序烧录。
+- 两端 `.eide/eide.yml` 都有独立的 name、uid 和输出目录。编译时打开各板目录内的工作区。Custom 烧录仅拒绝执行，不得将 LINK_CHECK 当成整板程序烧录。[采集端工作区](Acquisition/SwiftThrust_Acquisition.code-workspace) [遥控端工作区](Controller/SwiftThrust_Controller.code-workspace)
 - SDK为外部共享缓存，清单155文件/12,810,494 B，哈希本轮全数核对；SDK、工具链和产物不提交仓库。脚本临时构建目录自动清理，未在项目内留构建副本。
 
 ## 硬件与界面约定

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    source = (ROOT / "Acquisition/board/reference_main.c").read_text()
+    source = (ROOT / "Acquisition/Core/Src/reference_main.c").read_text()
     definitions = re.findall(r"^#define ACQ_[^\n]*(?:\\\n[^\n]*)*", source, re.MULTILINE)
     assert definitions, "Missing board pin definitions"
     led_start = source.index("static const st_f4_led_port leds =")

@@ -91,8 +91,8 @@ class HardwareContract(unittest.TestCase):
         self.assertEqual(pin(CTRL,'MCU',15)['net_labels'],['LED_LINK'])
 
     def test_clock_recipe_matches_actual_application(self):
-        text = (ROOT/'Acquisition/board/reference_main.c').read_text(encoding='utf8')
-        hal = (ROOT/'Acquisition/board/stm32f4xx_hal_conf.h').read_text(encoding='utf8')
+        text = (ROOT/'Acquisition/Core/Src/reference_main.c').read_text(encoding='utf8')
+        hal = (ROOT/'Acquisition/Core/Inc/stm32f4xx_hal_conf.h').read_text(encoding='utf8')
         hse = int(re.search(r'#define HSE_VALUE (\d+)U',hal)[1])
         m,n,q = [int(re.search(r'o\.PLL\.PLL'+key+r' = (\d+);',text)[1]) for key in ['M','N','Q']]
         p = int(re.search(r'o\.PLL\.PLLP = RCC_PLLP_DIV(\d+)',text)[1])
@@ -114,7 +114,7 @@ class HardwareContract(unittest.TestCase):
         self.assertEqual(Fraction(hse,2),4096000)
 
     def test_runtime_clock_failure_has_strong_bounded_handoff(self):
-        text=(ROOT/'Acquisition/board/reference_main.c').read_text(encoding='utf8')
+        text=(ROOT/'Acquisition/Core/Src/reference_main.c').read_text(encoding='utf8')
         self.assertIn('HAL_RCC_EnableCSS();',text)
         self.assertIn('PWR_FLAG_VOSRDY',text)
         self.assertIn('void NMI_Handler(void)',text)

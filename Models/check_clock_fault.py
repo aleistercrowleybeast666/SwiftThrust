@@ -25,7 +25,7 @@ def extract_function(source, signature):
 
 
 def main():
-    source = (ROOT / "Acquisition/board/reference_main.c").read_text()
+    source = (ROOT / "Acquisition/Core/Src/reference_main.c").read_text()
     callbacks = "\n".join(extract_function(source, signature) for signature in (
         "void HAL_RCC_CSSCallback(void)", "void NMI_Handler(void)"))
     irq_alias = re.search(r"^#define ACQ_ADC_DRDY_IRQ[^\r\n]+", source, re.MULTILINE)

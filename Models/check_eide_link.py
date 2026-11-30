@@ -1,9 +1,10 @@
 """Run the installed EIDE native builder on both actual project source lists.
 All binary/cache output is temporary and removed. Does not flash or open hardware.
-Requires SDK_ROOT and ARM_GCC_ROOT; EIDE_EXTENSION may override extension discovery.
+Requires PyYAML, SDK_ROOT and ARM_GCC_ROOT; EIDE_EXTENSION may override extension discovery.
 """
 import datetime,json,os,subprocess,tempfile,copy,sys
 from pathlib import Path
+from local_tools import eide_source_paths, load_eide_project
 ROOT=Path(__file__).resolve().parents[1]
 def main():
  sdk=Path(os.environ['SDK_ROOT']).resolve();tool=Path(os.environ['ARM_GCC_ROOT']).resolve()
@@ -16,13 +17,13 @@ def main():
  with tempfile.TemporaryDirectory(prefix='swift-eide-') as d:
   temp=Path(d)
   for board,cpu in [('Acquisition','cortex-m4'),('Controller','cortex-m0+')]:
-   root=ROOT/board;project=json.loads((root/'.eide/eide.yml').read_text());target=project['targets']['LinkCheck']
+   root=ROOT/board;project=load_eide_project(root/'.eide/eide.yml');target=project['targets']['LinkCheck']
    def expand(s):return s.replace('${SDK_ROOT}',sdk.as_posix())
    options=copy.deepcopy(target['toolchainConfigMap']['GCC']['options'])
    options['global'].update({'toolPrefix':'arm-none-eabi-','microcontroller-cpu':cpu,'microcontroller-fpu':cpu,'microcontroller-float':cpu,'$arch-extensions':'','$clang-arch-extensions':'','$armlink-arch-extensions':''})
-   options['linker']['link-scatter']=[(root/'board/memory.ld').as_posix()]
+   options['linker']['link-scatter']=[(root/target['toolchainConfigMap']['GCC']['scatterFilePath']).as_posix()]
    options['linker']['$toolName']='gcc'
-   out=temp/board;out.mkdir();sources=[expand(f['path']) for f in project['virtualFolder']['files']]
+   out=temp/board;out.mkdir();sources=eide_source_paths(root,project,sdk)
    assert all((root/s).is_file() for s in sources)
    params={'name':project['name'],'target':'LinkCheck','toolchain':'GCC','toolchainLocation':str(tool),
     'toolchainCfgFile':str(ext/'res/data/models/arm.gcc.model.json'),'buildMode':'fast|multhread','threadNum':2,

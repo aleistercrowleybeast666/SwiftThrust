@@ -4,6 +4,8 @@
 
 # 双EIDE工作区与构建
 
+当前采集端和遥控端分别打开各自的 EIDE 工作区，共用仓库根目录的 Git。[工作区入口与构建说明](../README.md#工作区目录)
+
 一个VSCode工作区可含两个独立EIDE工程。当前已创建实际4.1配置、独立name/uid、两个MCU的启动文件引用与链接脚本；控制器复用采集器的公共源码引用，不复制源码树。各目标输出相对本工程的build/eide/LinkCheck，互不覆盖。
 
 本机已用已安装EIDE3.27.2的unify_builder3.11.1真实构建两端，见eide_link_validation.log。F411RCT6为256KiB Flash/128KiB RAM；G071KBT6非N版为128KiB Flash/32KiB RAM预算。代表性静态上下文与堆栈预留已参与链接，不是空项目；但LinkCheck入口只CRC自检/WFI，存储现为真实diskio与SDIO DMA适配，未绑定已核验卡时返回NOT_READY。它不是可运行采集固件。

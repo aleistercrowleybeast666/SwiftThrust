@@ -13,7 +13,7 @@ sys.dont_write_bytecode=True
 from export_stlog import read_log,export
 
 ROOT=Path(__file__).resolve().parents[1]
-from local_tools import executable,sdk_root
+from local_tools import executable, model_include_dirs, model_include_flags, model_sources, sdk_root
 GCC=executable('HOST_CC','gcc')
 
 def png_preview(frames,target):
@@ -43,18 +43,33 @@ def main():
             print('\n'.join(reports));return model_run.returncode
     with tempfile.TemporaryDirectory(prefix='swiftthrust-host-') as temporary:
         t=Path(temporary);exe=t/'tests.exe';fixture=t/'synthetic.stlog';frames=t/'ui.raw';calframes=t/'calibration.raw'
-        sources=sorted((ROOT/'Acquisition/src').glob('*.c'))+sorted((ROOT/'Controller/src').glob('*.c'))+[ROOT/'Common/Src/st_task.c',ROOT/'Models/test_core.c',ROOT/'Models/test_lowlevel.c',ROOT/'Models/test_r2.c',ROOT/'Models/test_stop.c',ROOT/'Models/test_storage.c',ROOT/'Models/test_calibration.c',ROOT/'Acquisition/ports/st_diskio.c',ROOT/'Acquisition/ports/st_fatfs_worker.c',ROOT/'Acquisition/ports/st_cal_fatfs.c',ROOT/'Acquisition/ports/st_cal_system.c',ROOT/'Models/test_cal_integration.c',ROOT/'Acquisition/vendor/tiny_aes/aes.c',ROOT/'Models/test_ignition.c',ROOT/'Models/test_battery.c']
+        sources = model_sources(ROOT/'Acquisition') + model_sources(ROOT/'Controller')
+        sources += [ROOT/path for path in (
+            'Common/Src/st_task.c','Models/test_core.c','Models/test_lowlevel.c','Models/test_r2.c',
+            'Models/test_stop.c','Models/test_storage.c','Models/test_calibration.c',
+            'Acquisition/FATFS/Target/st_diskio.c','Acquisition/FATFS/App/st_fatfs_worker.c',
+            'Acquisition/FATFS/App/st_cal_fatfs.c','Acquisition/FATFS/App/st_cal_system.c',
+            'Models/test_cal_integration.c','Acquisition/Middlewares/Third_Party/tiny_aes/aes.c',
+            'Models/test_ignition.c','Models/test_battery.c')]
         sdk=sdk_root()
-        fatfs=sdk/'fatfs/src/ff.c';fobj=t/'fatfs.o'
-        frun=subprocess.run([str(GCC),'-std=c11','-O2','-Wall','-Wextra','-Werror','-I',str(ROOT/'Acquisition/ports/fatfs_config'),'-I',str(fatfs.parent),'-c',str(fatfs),'-o',str(fobj)],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=60)
-        if frun.returncode:print(frun.stdout+frun.stderr);return frun.returncode
-        vendor=ROOT/'Acquisition/vendor/semtech_sx128x/sx128x.c';vobj=t/'vendor.o'
+        fatfs=sdk/'fatfs/src'
+        fatfs_objects=[]
+        for source in (fatfs/'ff.c',fatfs/'option/ccsbcs.c'):
+            obj=t/(source.stem+'.o')
+            frun=subprocess.run([str(GCC),'-std=c11','-O2','-Wall','-Wextra','-Werror',
+                                 '-I',str(ROOT/'Acquisition/FATFS/Target'),'-I',str(fatfs),
+                                 '-c',str(source),'-o',str(obj)],capture_output=True,text=True,
+                                encoding='utf-8',errors='replace',timeout=60)
+            if frun.returncode:print(frun.stdout+frun.stderr);return frun.returncode
+            fatfs_objects.append(obj)
+        vendor=ROOT/'Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.c';vobj=t/'vendor.o'
         vrun=subprocess.run([str(GCC),'-std=c11','-O2','-Wall','-Wextra','-Werror','-I',str(vendor.parent),'-c',str(vendor),'-o',str(vobj)],capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=60)
         if vrun.returncode:print(vrun.stdout+vrun.stderr);return vrun.returncode
         reports.append('Official vendor source compiled separately with -Wall -Wextra -Werror; project code retains conversion/shadow checks; vendor remains unmodified.')
         sources.append(vendor) # included in source hashes, linked via its separate object
         cmd=[str(GCC),'-DST_UI_CHINESE='+('0' if language=='en' else '1'),'-finput-charset=UTF-8','-fexec-charset=UTF-8','-std=c11','-O2','-Wall','-Wextra','-Werror','-Wpedantic','-Wconversion','-Wshadow',
-             '-I',str(ROOT/'Acquisition/vendor/semtech_sx128x'),'-I',str(ROOT/'Acquisition/include'),'-I',str(ROOT/'Controller/include'),'-I',str(ROOT/'Acquisition/ports'),'-I',str(ROOT/'Acquisition/ports/fatfs_config'),'-isystem',str(fatfs.parent),*[str(p) for p in sources if p!=vendor],str(vobj),str(fobj),'-o',str(exe)]
+             *model_include_flags(ROOT),'-isystem',str(fatfs),*[str(p) for p in sources if p!=vendor],
+             str(vobj),*map(str,fatfs_objects),'-o',str(exe)]
         built=subprocess.run(cmd,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=60)
         reports+=['Compiler: '+subprocess.check_output([str(GCC),'--version'],text=True).splitlines()[0],
                   'Flags: -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow',built.stdout,built.stderr]
@@ -122,12 +137,14 @@ def main():
         assert values[0]['adc_input_V']=='-0.01953125' and values[0]['sample_valid']
         reports+=['PASS Python exporter: clean/uncalibrated/calibrated/SZR1-and-old-header-compatibility/invalid-ADC/truncated-tail/record-CRC/header-CRC/exclusive-output',
                   'PASS ADS1220 ADC1 metadata / exact conversion period / absent second channel / legacy ADS131M02 dual-channel export / invalid single-channel slot rejection',
-                  'R8 previews: four fixed rows, home, three modes, default BACK confirmation, sensor settings, scrollable status, calibration and eight output task states (synthetic values).']
+                  'R8 128x64 previews: dual voltage and link bar, home and task tiles, default BACK confirmation, sensor settings, status and calibration (synthetic values).']
         png_preview(frames.read_bytes(),ROOT/('Models/ui_host_preview'+('_en' if language=='en' else '')+'.png'))
         png_preview(calframes.read_bytes(),ROOT/('Models/calibration_ui_preview'+('_en' if language=='en' else '')+'.png'))
-        reports.append('FatFs R0.12c external SDK SHA256: '+hashlib.sha256(fatfs.read_bytes()).hexdigest())
+        for path in (fatfs/'ff.c',fatfs/'option/ccsbcs.c'):
+            reports.append('FatFs R0.12c '+path.name+' SHA256: '+hashlib.sha256(path.read_bytes()).hexdigest())
         reports.append('Source SHA256:')
-        for p in sources+sorted((ROOT/'Common/Inc').glob('*.h'))+sorted((ROOT/'Acquisition/include').glob('*.h'))+sorted((ROOT/'Controller/include').glob('*.h'))+sorted((ROOT/'Acquisition/ports').rglob('*.h'))+sorted((ROOT/'Controller/ports').rglob('*.h')):
+        headers = sorted(p for directory in model_include_dirs(ROOT) for p in directory.glob('*.h'))
+        for p in sources+headers:
             reports.append(hashlib.sha256(p.read_bytes()).hexdigest()+' '+p.relative_to(ROOT).as_posix())
     output='\n'.join(x for x in reports if x.strip())+'\n'
     (ROOT/('Models/firmware_host_validation'+('_en' if language=='en' else '')+'.log')).write_text(output,encoding='utf-8')

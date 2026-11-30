@@ -346,6 +346,101 @@ static void cooperative_storage_test(void)
       "never reenters FatFs, 3000 records without drop, clean STOP");
 }
 
+static void trf_logger_test(void)
+{
+    const uint32_t sample_count = 2100;
+    const uint64_t start_us = UINT64_C(4294968000);
+    const char existing[] = "0.000000,444\r\n";
+    uint8_t *disk = calloc(8192, 512);
+    C(disk);
+    make_fat16(disk);
+    block_bus bus = {.disk = disk, .sectors = 8192, .present = true, .ready = true};
+    st_block_device device;
+    bind_block(&device, &bus);
+    device.timeout_ms = 1000;
+    st_diskio_bind(&device);
+    FATFS fs;
+    FIL file;
+    UINT count = 0;
+    C(f_mount(&fs, "", 1) == FR_OK);
+    C(f_open(&file, "DATA_000000.TXT", FA_WRITE | FA_CREATE_NEW) == FR_OK);
+    C(f_write(&file, existing, sizeof existing - 1u, &count) == FR_OK &&
+      count == sizeof existing - 1u);
+    C(f_close(&file) == FR_OK);
+
+    st_fatfs_worker worker;
+    FatFsWorker_InitTrf(&worker, true);
+    FatFsTrfLogSummary summary;
+    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_UNAVAILABLE);
+    st_log_config config = {.adc_clock_hz = ST_ADC_CLOCK_HZ,
+                            .rate_millihz = ST_ADC_RATE_MILLIHZ,
+                            .boot_epoch = 1,
+                            .gain_ch0 = 1,
+                            .clock_verified = true};
+    Log_ApplyAds1220Metadata(&config, true, 0);
+    st_logger *logger = malloc(sizeof(*logger));
+    C(logger);
+    st_logger_init(logger, config, st_fatfs_port(&worker));
+    C(st_logger_start(logger, start_us));
+    for (unsigned i = 0; i < 50 && logger->state != ST_CAPTURING; i++)
+    {
+        st_logger_service(logger, start_us);
+        st_fatfs_worker_step(&worker);
+    }
+    C(logger->state == ST_CAPTURING);
+    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_UNAVAILABLE);
+
+    for (uint32_t i = 0; i < sample_count; i++)
+    {
+        uint32_t edge = i + (i >= 8 ? 1u : 0u);
+        uint64_t time_us = start_us + edge * 507u;
+        uint32_t code = i == 4 ? 0x7FFFFFu : (uint32_t)((int32_t)i - 150);
+        st_capture capture = {.time_us = i == 7 ? time_us - 507u : time_us,
+                              .sequence = edge + 1u,
+                              .bytes = {(uint8_t)(code >> 16), (uint8_t)(code >> 8), (uint8_t)code}};
+        C(st_logger_offer_isr(logger, &capture));
+        st_logger_service(logger, time_us);
+        st_fatfs_worker_step(&worker);
+    }
+    C(st_logger_stop(logger));
+    for (unsigned i = 0; i < 100 && logger->state != ST_IDLE; i++)
+    {
+        st_logger_service(logger, start_us + 1200000u);
+        st_fatfs_worker_step(&worker);
+    }
+    C(logger->state == ST_IDLE && logger->have_durable && !worker.opened);
+    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_OK);
+    C(!strcmp(summary.name, "DATA_000001.TXT") && summary.samples == sample_count - 2u &&
+      summary.skipped == 2u && summary.first_raw == -150);
+
+    char line[32], expected[32];
+    C(f_open(&file, summary.name, FA_READ) == FR_OK && f_size(&file) == summary.bytes);
+    for (uint32_t i = 0; i < sample_count; i++)
+    {
+        if (i == 4 || i == 7)
+            continue;
+        uint32_t elapsed_us = (i + (i >= 8 ? 1u : 0u)) * 507u;
+        int length = snprintf(expected, sizeof expected, "%lu.%06lu,%ld\r\n",
+                              (unsigned long)(elapsed_us / 1000000u),
+                              (unsigned long)(elapsed_us % 1000000u), (long)((int32_t)i - 150));
+        C(length > 0 && (size_t)length < sizeof line);
+        C(f_read(&file, line, (UINT)length, &count) == FR_OK && count == (UINT)length &&
+          !memcmp(line, expected, (size_t)length));
+    }
+    C(f_eof(&file) && f_close(&file) == FR_OK);
+    C(f_open(&file, "DATA_000000.TXT", FA_READ) == FR_OK &&
+      f_size(&file) == sizeof existing - 1u);
+    C(f_read(&file, line, sizeof existing - 1u, &count) == FR_OK &&
+      count == sizeof existing - 1u && !memcmp(line, existing, count));
+    C(f_close(&file) == FR_OK);
+    C(f_mount(NULL, "", 0) == FR_OK);
+    st_diskio_bind(NULL);
+    free(logger);
+    free(disk);
+    G("TR_F long filename, collision protection, relative seconds and signed raw values, "
+      "timestamp gaps, invalid rows skipped, clean STOP and readback");
+}
+
 typedef struct
 {
     uint8_t slots[2][96];
@@ -772,6 +867,7 @@ unsigned st_test_storage(unsigned *out)
     block_tests();
     diskio_tests();
     fatfs_logger_test();
+    trf_logger_test();
     cooperative_storage_test();
     cal_fatfs_test();
     cal_end_to_end();

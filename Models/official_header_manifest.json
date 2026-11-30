@@ -965,5 +965,12 @@
     "bytes": 855,
     "sha256": "20304085ec29f6cdd6218f411b134d3c677bd8eb9dd46c694871e0d88c2d2cc4",
     "origin": "locally supplied licensed CMSIS Core headers or FatFs R0.12c; source copyright retained; not redistributed"
+  },
+  {
+    "path": "fatfs/src/option/ccsbcs.c",
+    "url": null,
+    "bytes": 25429,
+    "sha256": "263bdbedc0ac6d94ee7fb964bd0bd70a2b61c70476710cc1748f3c618825b47d",
+    "origin": "locally supplied FatFs R0.12c SBCS converter for long filenames; source copyright retained"
   }
 ]

@@ -277,12 +277,13 @@ static void Details(void)
     C(st2_client_receive(&client, second, b, 1) && client.pending);
     C(st2_client_receive(&client, first, a, 1) && !client.pending && client.details.complete);
     C(st_get32(client.details.data + 4) == 777 && client.details_received_ms == 1);
-    st_ui ui = {.page = ST_UI_STATUS, .top = 4, .selection = 5};
+    st_ui ui = {.page = ST_UI_STATUS, .top = ST_UI_STATUS_TF, .selection = ST_UI_STATUS_ADC};
     st_ui_model model;
     st_voltage_view own = {.kind = ST_V_MEASURED, .mv = 4200};
     st_ui2_render(&ui, &client, own, 1, &model);
     C(!strcmp(model.rows[1], "ADC 1976Hz 900ms"));
-    C(!strcmp(model.rows[2], Ui_Text("遥控电池：4.20V", "CTRL BAT 4.20V")));
+    C(!strcmp(model.controller_voltage, Ui_Text("遥4.200V", "R4.200V")));
+    C(model.link_health == ST_LINK_OK && model.layout == ST_UI_LAYOUT_LIST);
     for (unsigned row = 0; row < ST_OLED_ROWS; row++)
     {
         unsigned width;
@@ -373,10 +374,10 @@ static void Menus(void)
     st_ui_init(&ui);
     ui.selection = 3;
     (void)st_ui2_handle(&ui, ST_UI_PRESS, &c, 0);
-    for (unsigned i = 0; i < 9; i++)
+    for (unsigned i = 0; i < ST_UI_STATUS_COUNT; i++)
     {
         st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
-        C(m.inverse_row < 4);
+        C(m.inverse_row < ST_UI_LIST_ROWS);
         (void)st_ui2_handle(&ui, ST_UI_NEXT, &c, 0);
     }
     ui.page = ST_UI_STATUS;
@@ -385,11 +386,13 @@ static void Menus(void)
     c.flags = 0;
     c.mv = 4100;
     st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
-    C(strstr(m.rows[0], Ui_Text("未知", "UNKNOWN")));
+    C(!strcmp(m.acquisition_voltage, Ui_Text("采 --", "A --")));
     c.flags = 32;
     c.mv = 0;
     st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
-    C(strstr(m.rows[0], "0.00V"));
+    C(!strcmp(m.acquisition_voltage, Ui_Text("采0.000V", "A0.000V")));
+    st_ui2_render(&ui, &c, (st_voltage_view){0}, ST_LINK_SLOW_MS, &m);
+    C(m.link_health == ST_LINK_SLOW && !strcmp(m.acquisition_voltage, Ui_Text("采 --", "A --")));
     c.task = (StTask){ST_TASK_CAPTURE, ST_TASK_RUNNING, 1, 0};
     ui.page = ST_UI_CAPTURE;
     ui.mode = ST_TASK_CAPTURE;
@@ -406,6 +409,10 @@ static void Menus(void)
             c.task.mode = (StTaskMode)mode;
             c.task.state = (StTaskState)state;
             st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
+            unsigned title_width, state_width;
+            C(m.layout == ST_UI_LAYOUT_TASK);
+            C(Ui_ValidateText(m.title, &title_width) == UI_TEXT_OK && title_width <= 61);
+            C(Ui_ValidateText(m.task_state, &state_width) == UI_TEXT_OK && state_width <= 61);
             for (unsigned row = 0; row < 4; row++)
             {
                 unsigned width;

@@ -552,7 +552,7 @@ class Regression(unittest.TestCase):
 
     def test_bsp_host_syntax_and_target_rejection(self):
         for board, header in [("Acquisition", "st_bsp.h"), ("Controller", "st_controller_bsp.h")]:
-            command = [os.environ.get("HOST_CC","gcc"), "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic", "-x", "c", "-fsyntax-only", "-include", str(ROOT / board / "include" / header), "-"]
+            command = [os.environ.get("HOST_CC","gcc"), "-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic", "-x", "c", "-fsyntax-only", "-include", str(ROOT / board / "BSP/Inc" / header), "-"]
             source = b"int main(void) { return 0; }\n"
             host = subprocess.run(command, input=source, capture_output=True, timeout=10)
             self.assertEqual(host.returncode, 0, host.stderr.decode(errors="replace"))

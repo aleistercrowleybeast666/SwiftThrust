@@ -1,359 +1,232 @@
-{
-  "version": "4.1",
-  "name": "SwiftThrust_Controller",
-  "type": "ARM",
-  "deviceName": "STM32G071KB",
-  "packDir": null,
-  "srcDirs": [],
-  "virtualFolder": {
-    "name": "<virtual_root>",
-    "files": [
-      {
-        "path": "board/link_check_main.c"
-      },
-      {
-        "path": "src/st_oled.c"
-      },
-      {
-        "path": "src/st_raster.c"
-      },
-      {
-        "path": "src/st_ui.c"
-      },
-      {
-        "path": "ports/st_g0_oled.c"
-      },
-      {
-        "path": "../Acquisition/src/st_core.c"
-      },
-      {
-        "path": "../Acquisition/src/st_protocol.c"
-      },
-      {
-        "path": "../Acquisition/src/st_radio.c"
-      },
-      {
-        "path": "../Acquisition/src/st_debug.c"
-      },
-      {
-        "path": "../Acquisition/ports/st_debug_uart_hal.c"
-      },
-      {
-        "path": "../Acquisition/vendor/semtech_sx128x/sx128x.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_adc.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_adc_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_cortex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_dma.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_dma_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_flash.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_flash_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_gpio.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_i2c.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_i2c_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_pwr.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_pwr_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_rcc.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_rcc_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_spi.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_tim.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_tim_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_uart.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_uart_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-device-full/Source/Templates/system_stm32g0xx.c"
-      },
-      {
-        "path": "${SDK_ROOT}/g0-device-full/Source/Templates/gcc/startup_stm32g071xx.s"
-      },
-      {
-        "path": "../Acquisition/src/st_link2.c"
-      },
-      {
-        "path": "src/st_ui2.c"
-      },
-      {
-        "path": "../Acquisition/src/st_nv.c"
-      },
-      {
-        "path": "../Acquisition/ports/st_radio_hal.c"
-      },
-      {
-        "path": "../Acquisition/src/st_cal.c"
-      },
-      {
-        "path": "../Acquisition/src/st_cal_service.c"
-      },
-      {
-        "path": "src/st_cal_ui.c"
-      },
-      {
-        "path": "../Acquisition/src/st_cal_view.c"
-      },
-      {
-        "path": "src/st_cal_remote.c"
-      },
-      {
-        "path": "../Acquisition/src/st_link_runtime.c"
-      },
-      {
-        "path": "board/reference_main.c"
-      },
-      {
-        "path": "../Acquisition/src/st_reference.c"
-      },
-      {
-        "path": "../Acquisition/src/st_pairing.c"
-      },
-      {
-        "path": "../Acquisition/src/st_journal.c"
-      },
-      {
-        "path": "../Acquisition/src/st_console.c"
-      },
-      {
-        "path": "../Acquisition/ports/st_flash_journal.c"
-      },
-      {
-        "path": "../Acquisition/src/st_ignition.c"
-      },
-      {
-        "path": "../Acquisition/vendor/tiny_aes/aes.c"
-      },
-      {
-        "path": "../Acquisition/src/st_auto_link.c"
-      },
-      {
-        "path": "../Acquisition/src/st_frame.c"
-      },
-      {
-        "path": "../Common/Src/st_task.c"
-      },
-      {
-        "path": "../Acquisition/src/st_session_zero.c"
-      },
-      {
-        "path": "../Acquisition/src/st_battery.c"
-      }
-    ],
-    "folders": []
-  },
-  "dependenceList": [],
-  "outDir": "build/eide",
-  "miscInfo": {
-    "uid": "de7215a3d7d849c1a22af0d50c65c98f"
-  },
-  "targets": {
-    "LinkCheck": {
-      "cppPreprocessAttrs": {
-        "defineList": [
-          "USE_HAL_DRIVER",
-          "STM32G071xx",
-          "ST_BOARD_BOUND=0"
-        ],
-        "incList": [
-          "board",
-          "include",
-          "ports",
-          "../Acquisition/include",
-          "../Acquisition/ports",
-          "../Acquisition/ports/fatfs_config",
-          "../Controller/include",
-          "../Acquisition/vendor/semtech_sx128x",
-          "${SDK_ROOT}/g0-sdk/Inc",
-          "${SDK_ROOT}/g0-device-full/Include",
-          "${SDK_ROOT}/cmsis-core/Include"
-        ],
-        "libList": []
-      },
-      "excludeList": [],
-      "toolchain": "GCC",
-      "settings": {
-        "debugger": "cortex-debug"
-      },
-      "toolchainConfigMap": {
-        "GCC": {
-          "cpuType": "Cortex-M0+",
-          "floatingPointHardware": "none",
-          "archExtensions": "",
-          "useCustomScatterFile": true,
-          "scatterFilePath": "board/memory.ld",
-          "storageLayout": {
-            "RAM": [],
-            "ROM": []
-          },
-          "options": {
-            "version": 5,
-            "beforeBuildTasks": [],
-            "afterBuildTasks": [],
-            "global": {
-              "$float-abi-type": "soft",
-              "arm-thumb-mode": "thumb",
-              "use-newlib-nano": true,
-              "not-use-syscalls": true,
-              "output-debug-info": "enable",
-              "misc-control": "",
-              "toolPrefix": "arm-none-eabi-",
-              "microcontroller-cpu": "cortex-m0+",
-              "microcontroller-fpu": "cortex-m0+",
-              "microcontroller-float": "cortex-m0+",
-              "$arch-extensions": "",
-              "$clang-arch-extensions": "",
-              "$armlink-arch-extensions": ""
-            },
-            "c/cpp-compiler": {
-              "language-c": "c11",
-              "optimization": "level-debug",
-              "warnings": "all-warnings",
-              "one-elf-section-per-function": true,
-              "one-elf-section-per-data": true,
-              "C_FLAGS": "-Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8"
-            },
-            "asm-compiler": {
-              "ASM_FLAGS": ""
-            },
-            "linker": {
-              "output-format": "elf",
-              "remove-unused-input-sections": true,
-              "use-float-printf": false,
-              "LIB_FLAGS": "-lc -lm -lnosys",
-              "LD_FLAGS": "-nostartfiles -Wl,--undefined=st_crc16,--undefined=st_radio_tick,--undefined=st_debug_service,--undefined=st_debug_uart_configure,--undefined=st_ui_handle,--undefined=st_ui_raster,--undefined=st_oled_service,--undefined=st_g0_oled_i2c,--undefined=st2_client_receive,--undefined=st_ui2_handle,--undefined=st_ui2_render,--undefined=st_radio_hal_bind,--undefined=st_radio_hal_port,--undefined=st_nv_link_port,--undefined=st_cal_begin,--undefined=st_cal_commit,--undefined=st_cal_service_port,--undefined=st_cal_ui_handle,--undefined=st_cal_ui_render,--undefined=st_cal_remote_init,--undefined=st_cal_remote_port,--undefined=st_cal_remote_step,--undefined=st_link_runtime_init,--undefined=st_link_client_step"
-            }
-          }
-        }
-      },
-      "uploader": "Custom",
-      "uploadConfigMap": {
-        "Custom": {
-          "commandLine": "python ../Models/refuse_linkcheck_flash.py"
-        }
-      }
-    },
-    "ReferenceApp": {
-      "cppPreprocessAttrs": {
-        "defineList": [
-          "USE_HAL_DRIVER",
-          "STM32G071xx",
-          "ST_REFERENCE_APPLICATION=1"
-        ],
-        "incList": [
-          "board",
-          "include",
-          "ports",
-          "../Acquisition/include",
-          "../Acquisition/ports",
-          "../Acquisition/ports/fatfs_config",
-          "../Controller/include",
-          "../Acquisition/vendor/semtech_sx128x",
-          "${SDK_ROOT}/g0-sdk/Inc",
-          "${SDK_ROOT}/g0-device-full/Include",
-          "${SDK_ROOT}/cmsis-core/Include"
-        ],
-        "libList": []
-      },
-      "excludeList": [],
-      "toolchain": "GCC",
-      "settings": {
-        "debugger": "cortex-debug"
-      },
-      "toolchainConfigMap": {
-        "GCC": {
-          "cpuType": "Cortex-M0+",
-          "floatingPointHardware": "none",
-          "archExtensions": "",
-          "useCustomScatterFile": true,
-          "scatterFilePath": "board/reference_memory.ld",
-          "storageLayout": {
-            "RAM": [],
-            "ROM": []
-          },
-          "options": {
-            "version": 5,
-            "beforeBuildTasks": [],
-            "afterBuildTasks": [],
-            "global": {
-              "$float-abi-type": "soft",
-              "arm-thumb-mode": "thumb",
-              "use-newlib-nano": true,
-              "not-use-syscalls": true,
-              "output-debug-info": "enable",
-              "misc-control": "",
-              "toolPrefix": "arm-none-eabi-",
-              "microcontroller-cpu": "cortex-m0+",
-              "microcontroller-fpu": "cortex-m0+",
-              "microcontroller-float": "cortex-m0+",
-              "$arch-extensions": "",
-              "$clang-arch-extensions": "",
-              "$armlink-arch-extensions": ""
-            },
-            "c/cpp-compiler": {
-              "language-c": "c11",
-              "optimization": "level-debug",
-              "warnings": "all-warnings",
-              "one-elf-section-per-function": true,
-              "one-elf-section-per-data": true,
-              "C_FLAGS": "-Os -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8"
-            },
-            "asm-compiler": {
-              "ASM_FLAGS": ""
-            },
-            "linker": {
-              "output-format": "elf",
-              "remove-unused-input-sections": true,
-              "use-float-printf": false,
-              "LIB_FLAGS": "-lc -lm -lnosys",
-              "LD_FLAGS": "-nostartfiles"
-            }
-          }
-        }
-      },
-      "uploader": "Custom",
-      "uploadConfigMap": {
-        "Custom": {
-          "commandLine": "python ../Models/refuse_reference_flash.py"
-        }
-      }
-    }
-  }
-}
+version: "4.1"
+name: SwiftThrust_Controller
+type: ARM
+deviceName: STM32G071KB
+packDir: null
+srcDirs:
+  - Core
+  - APP
+  - BSP
+  - Devices
+  - Modules
+virtualFolder:
+  name: <virtual_root>
+  files: []
+  folders:
+    - name: tests
+      files:
+        - path: tests/link_check_main.c
+      folders: []
+    - name: Acquisition Shared
+      files:
+        - path: ../Acquisition/Common/Src/st_core.c
+        - path: ../Acquisition/Modules/Src/st_protocol.c
+        - path: ../Acquisition/Devices/Src/st_radio.c
+        - path: ../Acquisition/Common/Src/st_debug.c
+        - path: ../Acquisition/BSP/Src/st_debug_uart_hal.c
+        - path: ../Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.c
+        - path: ../Acquisition/Modules/Src/st_link2.c
+        - path: ../Acquisition/Modules/Src/st_nv.c
+        - path: ../Acquisition/BSP/Src/st_radio_hal.c
+        - path: ../Acquisition/Modules/Src/st_cal.c
+        - path: ../Acquisition/Modules/Src/st_cal_service.c
+        - path: ../Acquisition/Modules/Src/st_cal_view.c
+        - path: ../Acquisition/Modules/Src/st_link_runtime.c
+        - path: ../Acquisition/APP/Src/st_reference.c
+        - path: ../Acquisition/Modules/Src/st_pairing.c
+        - path: ../Acquisition/Modules/Src/st_journal.c
+        - path: ../Acquisition/APP/Src/st_console.c
+        - path: ../Acquisition/BSP/Src/st_flash_journal.c
+        - path: ../Acquisition/Modules/Src/st_ignition.c
+        - path: ../Acquisition/Middlewares/Third_Party/tiny_aes/aes.c
+        - path: ../Acquisition/Modules/Src/st_auto_link.c
+        - path: ../Acquisition/Modules/Src/st_frame.c
+        - path: ../Acquisition/Modules/Src/st_session_zero.c
+        - path: ../Acquisition/Devices/Src/st_battery.c
+      folders: []
+    - name: SDK Drivers
+      files:
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_adc.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_adc_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_cortex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_dma.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_dma_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_flash.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_flash_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_gpio.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_i2c.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_i2c_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_pwr.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_pwr_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_rcc.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_rcc_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_spi.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_tim.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_tim_ex.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_uart.c
+        - path: ${SDK_ROOT}/g0-sdk/Src/stm32g0xx_hal_uart_ex.c
+        - path: ${SDK_ROOT}/g0-device-full/Source/Templates/system_stm32g0xx.c
+        - path: ${SDK_ROOT}/g0-device-full/Source/Templates/gcc/startup_stm32g071xx.s
+      folders: []
+    - name: Shared Common
+      files:
+        - path: ../Common/Src/st_task.c
+      folders: []
+dependenceList: []
+outDir: build\eide
+miscInfo:
+  uid: de7215a3d7d849c1a22af0d50c65c98f
+targets:
+  LinkCheck:
+    cppPreprocessAttrs:
+      defineList:
+        - USE_HAL_DRIVER
+        - STM32G071xx
+        - ST_BOARD_BOUND=0
+      incList:
+        - ../Common/Inc
+        - Core/Inc
+        - APP/Inc
+        - BSP/Inc
+        - Modules/Inc
+        - ../Acquisition/APP/Inc
+        - ../Acquisition/BSP/Inc
+        - ../Acquisition/Common/Inc
+        - ../Acquisition/Devices/Inc
+        - ../Acquisition/Modules/Inc
+        - ../Acquisition/FATFS/App
+        - ../Acquisition/FATFS/Target
+        - ../Acquisition/Middlewares/Third_Party/semtech_sx128x
+        - ${SDK_ROOT}/g0-sdk/Inc
+        - ${SDK_ROOT}/g0-device-full/Include
+        - ${SDK_ROOT}/cmsis-core/Include
+      libList: []
+    excludeList: []
+    settings:
+      debugger: cortex-debug
+    toolchain: GCC
+    toolchainConfigMap:
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M0+
+        floatingPointHardware: none
+        options:
+          version: 5
+          afterBuildTasks: []
+          asm-compiler:
+            ASM_FLAGS: ""
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            C_FLAGS: -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8
+            language-c: c11
+            one-elf-section-per-data: true
+            one-elf-section-per-function: true
+            optimization: level-debug
+            warnings: all-warnings
+          global:
+            $arch-extensions: ""
+            $armlink-arch-extensions: ""
+            $clang-arch-extensions: ""
+            $float-abi-type: soft
+            arm-thumb-mode: thumb
+            microcontroller-cpu: cortex-m0+
+            microcontroller-float: cortex-m0+
+            microcontroller-fpu: cortex-m0+
+            misc-control: ""
+            not-use-syscalls: true
+            output-debug-info: enable
+            toolPrefix: arm-none-eabi-
+            use-newlib-nano: true
+          linker:
+            LD_FLAGS: -nostartfiles -Wl,--undefined=st_crc16,--undefined=st_radio_tick,--undefined=st_debug_service,--undefined=st_debug_uart_configure,--undefined=st_ui_raster,--undefined=st_oled_service,--undefined=st_g0_oled_i2c,--undefined=st2_client_receive,--undefined=st_ui2_handle,--undefined=st_ui2_render,--undefined=st_radio_hal_bind,--undefined=st_radio_hal_port,--undefined=st_nv_link_port,--undefined=st_cal_begin,--undefined=st_cal_commit,--undefined=st_cal_service_port,--undefined=st_cal_ui_handle,--undefined=st_cal_ui_render,--undefined=st_cal_remote_init,--undefined=st_cal_remote_port,--undefined=st_cal_remote_step,--undefined=st_link_runtime_init,--undefined=st_link_client_step
+            LIB_FLAGS: -lc -lm -lnosys
+            output-format: elf
+            remove-unused-input-sections: true
+            use-float-printf: false
+        scatterFilePath: tests/memory.ld
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      Custom:
+        commandLine: python ../Models/refuse_linkcheck_flash.py
+    uploader: Custom
+  ReferenceApp:
+    cppPreprocessAttrs:
+      defineList:
+        - USE_HAL_DRIVER
+        - STM32G071xx
+        - ST_REFERENCE_APPLICATION=1
+      incList:
+        - ../Common/Inc
+        - Core/Inc
+        - APP/Inc
+        - BSP/Inc
+        - Modules/Inc
+        - ../Acquisition/APP/Inc
+        - ../Acquisition/BSP/Inc
+        - ../Acquisition/Common/Inc
+        - ../Acquisition/Devices/Inc
+        - ../Acquisition/Modules/Inc
+        - ../Acquisition/FATFS/App
+        - ../Acquisition/FATFS/Target
+        - ../Acquisition/Middlewares/Third_Party/semtech_sx128x
+        - ${SDK_ROOT}/g0-sdk/Inc
+        - ${SDK_ROOT}/g0-device-full/Include
+        - ${SDK_ROOT}/cmsis-core/Include
+      libList: []
+    excludeList: []
+    settings:
+      debugger: cortex-debug
+    toolchain: GCC
+    toolchainConfigMap:
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M0+
+        floatingPointHardware: none
+        options:
+          version: 5
+          afterBuildTasks: []
+          asm-compiler:
+            ASM_FLAGS: ""
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            C_FLAGS: -Os -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8
+            language-c: c11
+            one-elf-section-per-data: true
+            one-elf-section-per-function: true
+            optimization: level-debug
+            warnings: all-warnings
+          global:
+            $arch-extensions: ""
+            $armlink-arch-extensions: ""
+            $clang-arch-extensions: ""
+            $float-abi-type: soft
+            arm-thumb-mode: thumb
+            microcontroller-cpu: cortex-m0+
+            microcontroller-float: cortex-m0+
+            microcontroller-fpu: cortex-m0+
+            misc-control: ""
+            not-use-syscalls: true
+            output-debug-info: enable
+            toolPrefix: arm-none-eabi-
+            use-newlib-nano: true
+          linker:
+            LD_FLAGS: -nostartfiles
+            LIB_FLAGS: -lc -lm -lnosys
+            output-format: elf
+            remove-unused-input-sections: true
+            use-float-printf: false
+        scatterFilePath: reference_memory.ld
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      Custom:
+        bin: ""
+        commandLine: python ../Models/refuse_reference_flash.py
+        eraseChipCommand: ""
+    uploader: Custom

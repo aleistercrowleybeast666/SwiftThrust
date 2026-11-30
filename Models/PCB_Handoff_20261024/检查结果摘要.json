@@ -1,0 +1,143 @@
+{
+  "Acquisition": {
+    "components": 103,
+    "lines": 792,
+    "vias": 217,
+    "pours": 6,
+    "teardrops": 725,
+    "orphan_teardrops": [],
+    "curved_teardrops": 0,
+    "reference_sequences": {
+      "U": true,
+      "BT": true,
+      "J": true,
+      "D": true,
+      "C": true,
+      "L": true,
+      "Q": true,
+      "R": true,
+      "SW": true,
+      "Y": true
+    },
+    "interfaces": {
+      "J4": {
+        "1": "ACQ_IGN_ARMED",
+        "2": "ACQ_IGN_LOW"
+      },
+      "J5": {
+        "1": "ACQ_BAT_PROTECTED",
+        "2": "ACQ_IGN_ARMED"
+      },
+      "SW0": {
+        "1": "ACQ_PROT_CS",
+        "2": "ACQ_BAT_NEG_RAW"
+      },
+      "SW1": {
+        "1": "ACQ_BAT_PROTECTED",
+        "2": "ACQ_BAT_SWITCHED_TBD",
+        "3": "ACQ_GND",
+        "EH": "ACQ_GND"
+      },
+      "J3": {
+        "1": "ACQ_IGN_ARMED",
+        "2": "ACQ_IGN_LOW"
+      },
+      "J6": {
+        "3": "ACQ_BRIDGE_P",
+        "4": "ACQ_BRIDGE_N",
+        "1": "ACQ_EXC_2V5",
+        "2": "ACQ_GND"
+      },
+      "J2": {
+        "2": "ACQ_DEBUG_UART_TX",
+        "1": "ACQ_GND",
+        "3": "ACQ_DEBUG_UART_RX",
+        "4": "ACQ_3V3_D"
+      },
+      "J1": {
+        "2": "ACQ_GND",
+        "1": "ACQ_3V3_D",
+        "3": "ACQ_SWCLK",
+        "4": "ACQ_SWDIO",
+        "5": "ACQ_NRST",
+        "6": "ACQ_GND"
+      },
+      "SW2": {
+        "1": "ACQ_NRST",
+        "2": "ACQ_GND"
+      },
+      "J7": {
+        "1": "ACQ_EXC_2V5",
+        "2": "ACQ_GND",
+        "3": "ACQ_BRIDGE_P",
+        "4": "ACQ_BRIDGE_N"
+      }
+    }
+  },
+  "Controller": {
+    "components": 47,
+    "lines": 316,
+    "vias": 76,
+    "pours": 4,
+    "teardrops": 285,
+    "orphan_teardrops": [],
+    "curved_teardrops": 0,
+    "reference_sequences": {
+      "BT": true,
+      "C": true,
+      "D": true,
+      "J": true,
+      "L": true,
+      "Q": true,
+      "R": true,
+      "SW": true,
+      "U": true
+    },
+    "interfaces": {
+      "SW0": {
+        "4": "CTRL_ENCODER_PRESS",
+        "5": "CTRL_GND",
+        "1": "CTRL_ENCODER_A_RAW",
+        "2": "CTRL_GND",
+        "3": "CTRL_ENCODER_B_RAW",
+        "7": "CTRL_GND",
+        "8": "CTRL_GND"
+      },
+      "SW1": {
+        "1": "CTRL_BAT_PROTECTED",
+        "2": "CTRL_BAT_SWITCHED",
+        "3": "CTRL_GND",
+        "EH": "CTRL_GND"
+      },
+      "J1": {
+        "2": "CTRL_GND",
+        "1": "CTRL_3V3",
+        "3": "CTRL_SWCLK",
+        "4": "CTRL_SWDIO",
+        "5": "CTRL_NRST",
+        "6": "CTRL_GND"
+      },
+      "J2": {
+        "2": "CTRL_DEBUG_UART_TX",
+        "1": "CTRL_GND",
+        "3": "CTRL_DEBUG_UART_RX",
+        "4": ""
+      },
+      "SW2": {
+        "1": "CTRL_NRST",
+        "2": "CTRL_GND"
+      }
+    }
+  },
+  "acquisition_silk": {
+    "method": "Polyline/arc linearization, conservative rectangular pad envelopes, .15mm copper-to-silk and .10mm silk-to-silk screening. Not native manufacturing signoff; FILL glyphs separate.",
+    "missing": [],
+    "silk_events": [],
+    "body_count": 101,
+    "body_collisions": [],
+    "q0_j6_body_gap_mm": 0.5410123800000122,
+    "copper_overlap_events": [],
+    "neighbour_pad_margin_events": [],
+    "own_pad_margin_alerts": 53
+  }
+}

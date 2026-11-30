@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    source = (ROOT / "Controller/board/reference_main.c").read_text()
+    source = (ROOT / "Controller/Core/Src/reference_main.c").read_text()
     functions = "\n".join(extract_function(source, signature) for signature in (
         "static void gpio(GPIO_TypeDef *port",
         "void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *h)"))

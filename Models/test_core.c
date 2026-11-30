@@ -490,7 +490,8 @@ static void test_protocol_ui(const char *images)
     st2_client active = {.link = ST2_LINK_UP,
                          .have_status = true,
                          .received_ms = 9200,
-                         .mv = 4100,
+                         .mv = 4174,
+                         .task = {ST_TASK_CAPTURE, ST_TASK_RUNNING, 1, 0},
                          .flags = (uint8_t)(ST_CAPTURING | (ST2_TF_OPEN << 3) | 32u | 64u)};
     for (unsigned i = 0; i < 8; i++)
     {
@@ -502,11 +503,11 @@ static void test_protocol_ui(const char *images)
                   : i == 5 ? ST_UI_SETTINGS
                            : ST_UI_STATUS;
         ui.selection = 0;
-        ui.top = i == 7 ? 4 : 0;
+        ui.top = i == 7 ? ST_UI_STATUS_QUALITY : 0u;
         ui.mode = ST_TASK_CAPTURE;
         if (i == 7)
-            ui.selection = 4;
-        st_ui2_render(&ui, &active, (st_voltage_view){.kind = ST_V_MEASURED, .mv = 3300}, 9200,
+            ui.selection = ST_UI_STATUS_RECONNECT;
+        st_ui2_render(&ui, &active, (st_voltage_view){.kind = ST_V_MEASURED, .mv = 4222}, 9200,
                       &model);
         for (unsigned row = 0; row < 4; row++)
         {
@@ -517,7 +518,7 @@ static void test_protocol_ui(const char *images)
         CHECK(fwrite(frame, 1, 1024, f) == 1024);
     }
     CHECK(!fclose(f));
-    GROUP("R8 actual C four-row renderer framebuffer previews");
+    GROUP("R8 128x64 C renderer framebuffer previews");
 }
 
 typedef struct

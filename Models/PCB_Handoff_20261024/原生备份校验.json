@@ -1,0 +1,19 @@
+{
+  "export_file": "SwiftTrust_handoff_20261024.epro",
+  "bytes": 508719,
+  "sha256": "403dbe065c471c716f72f427cf7cab78af53397981394f2de77f6cb015a36815",
+  "zip_entries": 151,
+  "zip_crc_ok": true,
+  "pcb_reference_checks": [
+    {
+      "board": "Acquisition",
+      "components": 103,
+      "refs_verified": 103
+    },
+    {
+      "board": "Controller",
+      "components": 47,
+      "refs_verified": 47
+    }
+  ]
+}

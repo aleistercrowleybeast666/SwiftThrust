@@ -1,379 +1,214 @@
-{
-  "version": "4.1",
-  "name": "SwiftThrust_Acquisition",
-  "type": "ARM",
-  "deviceName": "STM32F411RC",
-  "packDir": null,
-  "srcDirs": [],
-  "virtualFolder": {
-    "name": "<virtual_root>",
-    "files": [
-      {
-        "path": "board/link_check_main.c"
-      },
-      {
-        "path": "src/st_ads.c"
-      },
-      {
-        "path": "src/st_core.c"
-      },
-      {
-        "path": "src/st_debug.c"
-      },
-      {
-        "path": "src/st_logger.c"
-      },
-      {
-        "path": "src/st_protocol.c"
-      },
-      {
-        "path": "src/st_radio.c"
-      },
-      {
-        "path": "ports/st_f4_capture.c"
-      },
-      {
-        "path": "ports/st_fatfs_worker.c"
-      },
-      {
-        "path": "ports/st_debug_uart_hal.c"
-      },
-      {
-        "path": "vendor/semtech_sx128x/sx128x.c"
-      },
-      {
-        "path": "${SDK_ROOT}/fatfs/src/ff.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_adc.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_adc_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_cortex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_dma.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_dma_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_flash.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_flash_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_gpio.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_pwr.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_pwr_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_rcc.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_rcc_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_sd.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_spi.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_tim.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_tim_ex.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_uart.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-sdk/Src/stm32f4xx_ll_sdmmc.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-device-full/Source/Templates/system_stm32f4xx.c"
-      },
-      {
-        "path": "${SDK_ROOT}/f4-device-full/Source/Templates/gcc/startup_stm32f411xe.s"
-      },
-      {
-        "path": "src/st_link2.c"
-      },
-      {
-        "path": "src/st_block.c"
-      },
-      {
-        "path": "src/st_nv.c"
-      },
-      {
-        "path": "ports/st_diskio.c"
-      },
-      {
-        "path": "ports/st_sdio_hal.c"
-      },
-      {
-        "path": "ports/st_ads_hal.c"
-      },
-      {
-        "path": "ports/st_radio_hal.c"
-      },
-      {
-        "path": "src/st_cal.c"
-      },
-      {
-        "path": "src/st_cal_service.c"
-      },
-      {
-        "path": "src/st_cal_input.c"
-      },
-      {
-        "path": "src/st_cal_view.c"
-      },
-      {
-        "path": "src/st_cal_endpoint.c"
-      },
-      {
-        "path": "ports/st_cal_fatfs.c"
-      },
-      {
-        "path": "ports/st_cal_system.c"
-      },
-      {
-        "path": "src/st_link_runtime.c"
-      },
-      {
-        "path": "board/reference_main.c"
-      },
-      {
-        "path": "src/st_reference.c"
-      },
-      {
-        "path": "src/st_pairing.c"
-      },
-      {
-        "path": "src/st_journal.c"
-      },
-      {
-        "path": "src/st_console.c"
-      },
-      {
-        "path": "ports/st_flash_journal.c"
-      },
-      {
-        "path": "src/st_ignition.c"
-      },
-      {
-        "path": "vendor/tiny_aes/aes.c"
-      },
-      {
-        "path": "src/st_auto_link.c"
-      },
-      {
-        "path": "ports/st_ignition_f4.c"
-      },
-      {
-        "path": "src/st_battery.c"
-      },
-      {
-        "path": "src/st_frame.c"
-      },
-      {
-        "path": "../Common/Src/st_task.c"
-      },
-      {
-        "path": "src/st_session_zero.c"
-      }
-    ],
-    "folders": []
-  },
-  "dependenceList": [],
-  "outDir": "build/eide",
-  "miscInfo": {
-    "uid": "1dd32c0541b24548b838089708899c6c"
-  },
-  "targets": {
-    "LinkCheck": {
-      "cppPreprocessAttrs": {
-        "defineList": [
-          "USE_HAL_DRIVER",
-          "STM32F411xE",
-          "ST_BOARD_BOUND=0"
-        ],
-        "incList": [
-          "board",
-          "include",
-          "ports",
-          "../Acquisition/include",
-          "../Acquisition/ports",
-          "../Acquisition/ports/fatfs_config",
-          "../Controller/include",
-          "../Acquisition/vendor/semtech_sx128x",
-          "${SDK_ROOT}/f4-sdk/Inc",
-          "${SDK_ROOT}/f4-device-full/Include",
-          "${SDK_ROOT}/cmsis-core/Include",
-          "${SDK_ROOT}/fatfs/src"
-        ],
-        "libList": []
-      },
-      "excludeList": [],
-      "toolchain": "GCC",
-      "settings": {
-        "debugger": "cortex-debug"
-      },
-      "toolchainConfigMap": {
-        "GCC": {
-          "cpuType": "Cortex-M4",
-          "floatingPointHardware": "none",
-          "archExtensions": "",
-          "useCustomScatterFile": true,
-          "scatterFilePath": "board/memory.ld",
-          "storageLayout": {
-            "RAM": [],
-            "ROM": []
-          },
-          "options": {
-            "version": 5,
-            "beforeBuildTasks": [],
-            "afterBuildTasks": [],
-            "global": {
-              "$float-abi-type": "soft",
-              "arm-thumb-mode": "thumb",
-              "use-newlib-nano": true,
-              "not-use-syscalls": true,
-              "output-debug-info": "enable",
-              "misc-control": "",
-              "toolPrefix": "arm-none-eabi-",
-              "microcontroller-cpu": "cortex-m4",
-              "microcontroller-fpu": "cortex-m4",
-              "microcontroller-float": "cortex-m4",
-              "$arch-extensions": "",
-              "$clang-arch-extensions": "",
-              "$armlink-arch-extensions": ""
-            },
-            "c/cpp-compiler": {
-              "language-c": "c11",
-              "optimization": "level-debug",
-              "warnings": "all-warnings",
-              "one-elf-section-per-function": true,
-              "one-elf-section-per-data": true,
-              "C_FLAGS": "-Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8"
-            },
-            "asm-compiler": {
-              "ASM_FLAGS": ""
-            },
-            "linker": {
-              "output-format": "elf",
-              "remove-unused-input-sections": true,
-              "use-float-printf": false,
-              "LIB_FLAGS": "-lc -lm -lnosys",
-              "LD_FLAGS": "-nostartfiles -Wl,--undefined=st_crc16,--undefined=st_radio_tick,--undefined=st_debug_service,--undefined=st_debug_uart_configure,--undefined=st_logger_service,--undefined=st_ads_tick,--undefined=st_server_handle,--undefined=st_f4_capture_drdy,--undefined=st_fatfs_worker_step,--undefined=st2_server_receive,--undefined=st2_client_receive,--undefined=st_radio_hal_bind,--undefined=st_radio_hal_port,--undefined=st_nv_link_port,--undefined=st_ads_hal_bind,--undefined=st_ads_hal_port,--undefined=st_sdio_hal_bind,--undefined=st_sdio_hal_port,--undefined=disk_initialize,--undefined=disk_read,--undefined=disk_write,--undefined=disk_ioctl,--undefined=st_cal_begin,--undefined=st_cal_commit,--undefined=st_cal_service_port,--undefined=st_cal_apply_logger,--undefined=st_cal_system_init,--undefined=st_cal_endpoint_step,--undefined=st_f4_capture_bind_calibration,--undefined=st_f4_capture_complete,--undefined=st_f4_capture_error,--undefined=st_link_runtime_init,--undefined=st_link_server_step"
-            }
-          }
-        }
-      },
-      "uploader": "Custom",
-      "uploadConfigMap": {
-        "Custom": {
-          "commandLine": "python ../Models/refuse_linkcheck_flash.py"
-        }
-      }
-    },
-    "ReferenceApp": {
-      "cppPreprocessAttrs": {
-        "defineList": [
-          "USE_HAL_DRIVER",
-          "STM32F411xE",
-          "ST_REFERENCE_APPLICATION=1"
-        ],
-        "incList": [
-          "board",
-          "include",
-          "ports",
-          "../Acquisition/include",
-          "../Acquisition/ports",
-          "../Acquisition/ports/fatfs_config",
-          "../Controller/include",
-          "../Acquisition/vendor/semtech_sx128x",
-          "${SDK_ROOT}/f4-sdk/Inc",
-          "${SDK_ROOT}/f4-device-full/Include",
-          "${SDK_ROOT}/cmsis-core/Include",
-          "${SDK_ROOT}/fatfs/src"
-        ],
-        "libList": []
-      },
-      "excludeList": [],
-      "toolchain": "GCC",
-      "settings": {
-        "debugger": "cortex-debug"
-      },
-      "toolchainConfigMap": {
-        "GCC": {
-          "cpuType": "Cortex-M4",
-          "floatingPointHardware": "none",
-          "archExtensions": "",
-          "useCustomScatterFile": true,
-          "scatterFilePath": "board/reference_memory.ld",
-          "storageLayout": {
-            "RAM": [],
-            "ROM": []
-          },
-          "options": {
-            "version": 5,
-            "beforeBuildTasks": [],
-            "afterBuildTasks": [],
-            "global": {
-              "$float-abi-type": "soft",
-              "arm-thumb-mode": "thumb",
-              "use-newlib-nano": true,
-              "not-use-syscalls": true,
-              "output-debug-info": "enable",
-              "misc-control": "",
-              "toolPrefix": "arm-none-eabi-",
-              "microcontroller-cpu": "cortex-m4",
-              "microcontroller-fpu": "cortex-m4",
-              "microcontroller-float": "cortex-m4",
-              "$arch-extensions": "",
-              "$clang-arch-extensions": "",
-              "$armlink-arch-extensions": ""
-            },
-            "c/cpp-compiler": {
-              "language-c": "c11",
-              "optimization": "level-debug",
-              "warnings": "all-warnings",
-              "one-elf-section-per-function": true,
-              "one-elf-section-per-data": true,
-              "C_FLAGS": "-Os -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8"
-            },
-            "asm-compiler": {
-              "ASM_FLAGS": ""
-            },
-            "linker": {
-              "output-format": "elf",
-              "remove-unused-input-sections": true,
-              "use-float-printf": false,
-              "LIB_FLAGS": "-lc -lm -lnosys",
-              "LD_FLAGS": "-nostartfiles"
-            }
-          }
-        }
-      },
-      "uploader": "Custom",
-      "uploadConfigMap": {
-        "Custom": {
-          "commandLine": "python ../Models/refuse_reference_flash.py"
-        }
-      }
-    }
-  }
-}
+version: "4.1"
+name: SwiftThrust_Acquisition
+type: ARM
+deviceName: STM32F411RC
+packDir: null
+srcDirs:
+  - Core
+  - APP
+  - BSP
+  - Common
+  - Devices
+  - Modules
+  - FATFS
+  - Middlewares
+virtualFolder:
+  name: <virtual_root>
+  files: []
+  folders:
+    - name: tests
+      files:
+        - path: tests/link_check_main.c
+      folders: []
+    - name: SDK FatFs
+      files:
+        - path: ${SDK_ROOT}/fatfs/src/ff.c
+        - path: ${SDK_ROOT}/fatfs/src/option/ccsbcs.c
+      folders: []
+    - name: SDK Drivers
+      files:
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_adc.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_adc_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_cortex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_dma.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_dma_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_flash.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_flash_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_gpio.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_pwr.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_pwr_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_rcc.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_rcc_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_sd.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_spi.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_tim.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_tim_ex.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_hal_uart.c
+        - path: ${SDK_ROOT}/f4-sdk/Src/stm32f4xx_ll_sdmmc.c
+        - path: ${SDK_ROOT}/f4-device-full/Source/Templates/system_stm32f4xx.c
+        - path: ${SDK_ROOT}/f4-device-full/Source/Templates/gcc/startup_stm32f411xe.s
+      folders: []
+    - name: Shared Common
+      files:
+        - path: ../Common/Src/st_task.c
+      folders: []
+dependenceList: []
+outDir: build\eide
+miscInfo:
+  uid: 1dd32c0541b24548b838089708899c6c
+targets:
+  LinkCheck:
+    cppPreprocessAttrs:
+      defineList:
+        - USE_HAL_DRIVER
+        - STM32F411xE
+        - ST_BOARD_BOUND=0
+      incList:
+        - ../Common/Inc
+        - Core/Inc
+        - APP/Inc
+        - BSP/Inc
+        - Common/Inc
+        - Devices/Inc
+        - Modules/Inc
+        - FATFS/App
+        - FATFS/Target
+        - ../Controller/APP/Inc
+        - ../Controller/BSP/Inc
+        - ../Controller/Modules/Inc
+        - Middlewares/Third_Party/semtech_sx128x
+        - ${SDK_ROOT}/f4-sdk/Inc
+        - ${SDK_ROOT}/f4-device-full/Include
+        - ${SDK_ROOT}/cmsis-core/Include
+        - ${SDK_ROOT}/fatfs/src
+      libList: []
+    excludeList: []
+    settings:
+      debugger: cortex-debug
+    toolchain: GCC
+    toolchainConfigMap:
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options:
+          version: 5
+          afterBuildTasks: []
+          asm-compiler:
+            ASM_FLAGS: ""
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            C_FLAGS: -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8
+            language-c: c11
+            one-elf-section-per-data: true
+            one-elf-section-per-function: true
+            optimization: level-debug
+            warnings: all-warnings
+          global:
+            $arch-extensions: ""
+            $armlink-arch-extensions: ""
+            $clang-arch-extensions: ""
+            $float-abi-type: soft
+            arm-thumb-mode: thumb
+            microcontroller-cpu: cortex-m4
+            microcontroller-float: cortex-m4
+            microcontroller-fpu: cortex-m4
+            misc-control: ""
+            not-use-syscalls: true
+            output-debug-info: enable
+            toolPrefix: arm-none-eabi-
+            use-newlib-nano: true
+          linker:
+            LD_FLAGS: -nostartfiles -Wl,--undefined=st_crc16,--undefined=st_radio_tick,--undefined=st_debug_service,--undefined=st_debug_uart_configure,--undefined=st_logger_service,--undefined=st_ads_tick,--undefined=st_server_handle,--undefined=st_f4_capture_drdy,--undefined=st_fatfs_worker_step,--undefined=st2_server_receive,--undefined=st2_client_receive,--undefined=st_radio_hal_bind,--undefined=st_radio_hal_port,--undefined=st_nv_link_port,--undefined=st_ads_hal_bind,--undefined=st_ads_hal_port,--undefined=st_sdio_hal_bind,--undefined=st_sdio_hal_port,--undefined=disk_initialize,--undefined=disk_read,--undefined=disk_write,--undefined=disk_ioctl,--undefined=st_cal_begin,--undefined=st_cal_commit,--undefined=st_cal_service_port,--undefined=st_cal_apply_logger,--undefined=st_cal_system_init,--undefined=st_cal_endpoint_step,--undefined=st_f4_capture_bind_calibration,--undefined=st_f4_capture_complete,--undefined=st_f4_capture_error,--undefined=st_link_runtime_init,--undefined=st_link_server_step
+            LIB_FLAGS: -lc -lm -lnosys
+            output-format: elf
+            remove-unused-input-sections: true
+            use-float-printf: false
+        scatterFilePath: tests/memory.ld
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      Custom:
+        commandLine: python ../Models/refuse_linkcheck_flash.py
+    uploader: Custom
+  ReferenceApp:
+    cppPreprocessAttrs:
+      defineList:
+        - USE_HAL_DRIVER
+        - STM32F411xE
+        - ST_REFERENCE_APPLICATION=1
+      incList:
+        - ../Common/Inc
+        - Core/Inc
+        - APP/Inc
+        - BSP/Inc
+        - Common/Inc
+        - Devices/Inc
+        - Modules/Inc
+        - FATFS/App
+        - FATFS/Target
+        - ../Controller/APP/Inc
+        - ../Controller/BSP/Inc
+        - ../Controller/Modules/Inc
+        - Middlewares/Third_Party/semtech_sx128x
+        - ${SDK_ROOT}/f4-sdk/Inc
+        - ${SDK_ROOT}/f4-device-full/Include
+        - ${SDK_ROOT}/cmsis-core/Include
+        - ${SDK_ROOT}/fatfs/src
+      libList: []
+    excludeList: []
+    settings:
+      debugger: cortex-debug
+    toolchain: GCC
+    toolchainConfigMap:
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options:
+          version: 5
+          afterBuildTasks: []
+          asm-compiler:
+            ASM_FLAGS: ""
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            C_FLAGS: -Os -Wall -Wextra -Werror -Wno-error=unused-parameter -finput-charset=UTF-8 -fexec-charset=UTF-8
+            language-c: c11
+            one-elf-section-per-data: true
+            one-elf-section-per-function: true
+            optimization: level-debug
+            warnings: all-warnings
+          global:
+            $arch-extensions: ""
+            $armlink-arch-extensions: ""
+            $clang-arch-extensions: ""
+            $float-abi-type: soft
+            arm-thumb-mode: thumb
+            microcontroller-cpu: cortex-m4
+            microcontroller-float: cortex-m4
+            microcontroller-fpu: cortex-m4
+            misc-control: ""
+            not-use-syscalls: true
+            output-debug-info: enable
+            toolPrefix: arm-none-eabi-
+            use-newlib-nano: true
+          linker:
+            LD_FLAGS: -nostartfiles
+            LIB_FLAGS: -lc -lm -lnosys
+            output-format: elf
+            remove-unused-input-sections: true
+            use-float-printf: false
+        scatterFilePath: reference_memory.ld
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      Custom:
+        bin: ""
+        commandLine: python ../Models/refuse_reference_flash.py
+        eraseChipCommand: ""
+    uploader: Custom
