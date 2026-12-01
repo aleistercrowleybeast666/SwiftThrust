@@ -14,7 +14,8 @@ void st_cal_service_init(st_cal_service *s, st_cal_profile *active, const st_cal
 }
 static bool configured(const st_cal_service *s)
 {
-    return s->active && s->current && s->now_us && s->idle && st_cal_binding_valid(*s->current);
+    return !s->setup_error && s->active && s->current && s->now_us && s->idle &&
+           st_cal_binding_valid(*s->current);
 }
 static bool active_state(st_cal_state state)
 {
@@ -23,6 +24,7 @@ static bool active_state(st_cal_state state)
 static bool request(void *ctx, st_cal_action action, const st_cal_reference *ref)
 {
     st_cal_service *s = ctx;
+    s->show_scale = false;
     s->last_error = ST_CAL_OK;
     if (action == ST_CAL_ACTION_CANCEL)
     {
@@ -66,12 +68,42 @@ static bool request(void *ctx, st_cal_action action, const st_cal_reference *ref
         return false;
     }
 }
+static StScaleRequestResult Scale_RequestConfig(void *ctx, const StScaleConfig *config)
+{
+    st_cal_service *s = ctx;
+    s->show_scale = true;
+    s->last_error = ST_CAL_OK;
+    if (!configured(s) || !s->save_scale)
+        s->last_error = s->setup_error ? s->setup_error : ST_CAL_CONFIG;
+    else if (!config)
+        return ST_SCALE_REQUEST_OK;
+    else if (!s->idle(s->ctx) || active_state(s->workflow.state))
+        s->last_error = ST_CAL_BUSY;
+    else if (!Scale_IsConfigValid(*config))
+        s->last_error = ST_CAL_REFERENCE;
+    else
+    {
+        StScaleConfig next = *config;
+        next.auto_zero = s->scale.auto_zero;
+        if (s->save_scale(s->ctx, next))
+            s->scale = next;
+        else
+            s->last_error = ST_CAL_STORAGE_ERROR;
+    }
+    return s->last_error ? ST_SCALE_REQUEST_REJECTED : ST_SCALE_REQUEST_OK;
+}
 static bool snapshot(void *ctx, st_cal_view *out)
 {
     st_cal_service *s = ctx;
     if (!out)
         return false;
     bool bound = configured(s), idle = bound && s->idle(s->ctx);
+    if (s->setup_error && active_state(s->workflow.state))
+    {
+        s->workflow.state = ST_CAL_FAILED;
+        s->workflow.error = s->setup_error;
+        s->workflow.candidate.valid = false;
+    }
     if (bound)
     {
         if (!idle && active_state(s->workflow.state))
@@ -99,11 +131,22 @@ static bool snapshot(void *ctx, st_cal_view *out)
                          .idle = idle,
                          .simulated = s->current && s->current->simulated,
                          .have_reference = s->workflow.have_reference};
+    if (s->setup_error)
+    {
+        out->configured = false;
+        out->error = s->setup_error;
+    }
+    if (s->show_scale)
+    {
+        out->scale_supported = s->save_scale != NULL;
+        out->scale = s->scale;
+        out->error = s->setup_error ? s->setup_error : s->last_error;
+    }
     return true;
 }
 st_cal_control_port st_cal_service_port(st_cal_service *s)
 {
-    return (st_cal_control_port){s, request, snapshot};
+    return (st_cal_control_port){s, request, snapshot, Scale_RequestConfig};
 }
 bool st_cal_service_feed(st_cal_service *s, const st_capture *capture)
 {

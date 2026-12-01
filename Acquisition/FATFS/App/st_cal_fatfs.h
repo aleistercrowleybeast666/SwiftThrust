@@ -20,6 +20,7 @@ typedef struct
     st_logger *logger;
     st_cal_binding binding;
     uint64_t generation;
+    uint32_t scale_generation;
     uint32_t revision;
     unsigned active_slot;
     bool opened, fault;
@@ -34,4 +35,7 @@ typedef struct
 void st_cal_fatfs_init(st_cal_fatfs *, st_fatfs_worker *, st_logger *, st_cal_binding);
 st_cal_disk_state st_cal_fatfs_open(st_cal_fatfs *, st_cal_profile *);
 st_cal_storage st_cal_fatfs_storage(st_cal_fatfs *);
+st_cal_disk_state Scale_LoadCardSettings(st_cal_fatfs *, StScaleConfig *);
+typedef enum { ST_SCALE_SAVE_OK, ST_SCALE_SAVE_ERROR } StScaleSaveResult;
+StScaleSaveResult Scale_SaveCardSettings(st_cal_fatfs *, StScaleConfig);
 #endif

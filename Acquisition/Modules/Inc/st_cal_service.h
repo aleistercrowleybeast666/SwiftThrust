@@ -11,6 +11,8 @@ typedef enum
     ST_CAL_ACTION_CANCEL,
     ST_CAL_ACTION_REFERENCE_CLEAR
 } st_cal_action;
+enum { ST_SCALE_WRITE = 9, ST_SCALE_READ = 10 }; /* 7/8 are session-zero actions. */
+typedef enum { ST_SCALE_REQUEST_OK, ST_SCALE_REQUEST_REJECTED } StScaleRequestResult;
 typedef struct
 {
     st_cal_state state;
@@ -21,12 +23,15 @@ typedef struct
     st_cal_reference reference;
     bool configured, storage_bound, idle, simulated, have_reference;
     bool pending, request_failed, uncertain;
+    bool scale_supported;
+    StScaleConfig scale;
 } st_cal_view;
 typedef struct
 {
     void *ctx;
     bool (*request)(void *, st_cal_action, const st_cal_reference *);
     bool (*snapshot)(void *, st_cal_view *);
+    StScaleRequestResult (*scale_config)(void *, const StScaleConfig *); /* NULL queries. */
 } st_cal_control_port;
 typedef struct
 {
@@ -39,6 +44,10 @@ typedef struct
     uint64_t (*now_us)(void *);
     bool (*idle)(void *);
     st_cal_error last_error;
+    st_cal_error setup_error;
+    StScaleConfig scale;
+    bool show_scale;
+    bool (*save_scale)(void *, StScaleConfig);
 } st_cal_service;
 /* Single serialized foreground owner: config/profile updates, sampling and
  * storage callbacks must not concurrently mutate this service.

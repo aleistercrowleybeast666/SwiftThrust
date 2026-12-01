@@ -1,9 +1,9 @@
-2026-11-07T17:10:38.966552+00:00
+2026-12-01T15:55:56.966719+00:00
 Actual EIDE ReferenceApp application targets; complete main/HAL/IRQ integration, offline build only.
 No hardware access. Objects in auto-removed temp directories; optional sparse HEX/ELF retained.
-PASS 155 official SDK inputs match checked-in manifest SHA256.
+PASS 156 official SDK inputs match checked-in manifest SHA256.
 BOARD Acquisition
-[ INFO ] start building at 2026-11-08 01:10:39
+[ INFO ] start building at 2026-12-01 23:55:57
 
 [ TOOL ] arm-none-eabi-gcc.exe (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623
 
@@ -12,31 +12,60 @@ BOARD Acquisition
 +---------+-----------+-----------+---------------+--------+
 | C Files | Cpp Files | Asm Files | Lib/Obj Files | Totals |
 +---------+-----------+-----------+---------------+--------+
-| 61      | 0         | 1         | 0             | 62     |
+| 62      | 0         | 1         | 0             | 63     |
 +---------+-----------+-----------+---------------+--------+
 
 [ INFO ] start compiling (jobs: 2) ...
 
->> [  1%] CC 'link_check_main.c'
->> [  3%] CC 'st_ads.c'
->> [  4%] CC 'st_core.c'
->> [  6%] CC 'st_debug.c'
->> [  8%] CC 'st_logger.c'
->> [  9%] CC 'st_protocol.c'
->> [ 11%] CC 'st_radio.c'
->> [ 12%] CC 'st_f4_capture.c'
->> [ 14%] CC 'st_fatfs_worker.c'
->> [ 16%] CC 'st_debug_uart_hal.c'
->> [ 17%] CC 'sx128x.c'
->> [ 19%] CC 'stm32f4xx_hal.c'
->> [ 20%] CC 'ff.c'
->> [ 22%] CC 'stm32f4xx_hal_adc.c'
->> [ 24%] CC 'stm32f4xx_hal_adc_ex.c'
->> [ 25%] CC 'stm32f4xx_hal_cortex.c'
->> [ 27%] CC 'stm32f4xx_hal_dma.c'
->> [ 29%] CC 'stm32f4xx_hal_dma_ex.c'
->> [ 30%] CC 'stm32f4xx_hal_flash.c'
->> [ 32%] CC 'stm32f4xx_hal_flash_ex.c'
+>> [  1%] CC 'st_console.c'
+>> [  3%] CC 'st_reference.c'
+>> [  4%] CC 'reference_main.c'
+>> [  6%] CC 'st_ads_hal.c'
+>> [  7%] CC 'st_debug_uart_hal.c'
+>> [  9%] CC 'st_f4_capture.c'
+>> [ 11%] CC 'st_flash_journal.c'
+>> [ 12%] CC 'st_ignition_f4.c'
+>> [ 14%] CC 'st_radio_hal.c'
+>> [ 15%] CC 'st_core.c'
+>> [ 17%] CC 'st_debug.c'
+>> [ 19%] CC 'st_ads.c'
+>> [ 20%] CC 'st_battery.c'
+>> [ 22%] CC 'st_auto_link.c'
+>> [ 23%] CC 'st_radio.c'
+>> [ 25%] CC 'st_block.c'
+>> [ 26%] CC 'st_cal_endpoint.c'
+>> [ 28%] CC 'st_cal.c'
+>> [ 30%] CC 'st_cal_input.c'
+>> [ 31%] CC 'st_cal_service.c'
+>> [ 33%] CC 'st_cal_view.c'
+>> [ 34%] CC 'st_frame.c'
+>> [ 36%] CC 'st_journal.c'
+>> [ 38%] CC 'st_ignition.c'
+>> [ 39%] CC 'st_link_runtime.c'
+>> [ 41%] CC 'st_link2.c'
+>> [ 42%] CC 'st_logger.c'
+>> [ 44%] CC 'st_pairing.c'
+>> [ 46%] CC 'st_nv.c'
+>> [ 47%] CC 'st_session_zero.c'
+>> [ 49%] CC 'st_protocol.c'
+>> [ 50%] CC 'st_cal_system.c'
+>> [ 52%] CC 'st_cal_fatfs.c'
+>> [ 53%] CC 'st_diskio.c'
+>> [ 55%] CC 'st_fatfs_worker.c'
+>> [ 57%] CC 'st_sdio_hal.c'
+>> [ 58%] CC 'sx128x.c'
+>> [ 60%] CC 'aes.c'
+>> [ 61%] CC 'link_check_main.c'
+>> [ 63%] CC 'ccsbcs.c'
+>> [ 65%] CC 'stm32f4xx_hal.c'
+>> [ 66%] CC 'stm32f4xx_hal_adc.c'
+>> [ 68%] CC 'ff.c'
+>> [ 69%] CC 'stm32f4xx_hal_adc_ex.c'
+>> [ 71%] CC 'stm32f4xx_hal_cortex.c'
+>> [ 73%] CC 'stm32f4xx_hal_dma_ex.c'
+>> [ 74%] CC 'stm32f4xx_hal_dma.c'
+>> [ 76%] CC 'stm32f4xx_hal_flash.c'
+>> [ 77%] CC 'stm32f4xx_hal_flash_ex.c'
 <SDK>/f4-sdk/Src/stm32f4xx_hal_flash_ex.c: In function 'FLASH_MassErase':
 <SDK>/f4-sdk/Src/stm32f4xx_hal_flash_ex.c:948:60: [33;22mwarning: [0munused parameter 'Banks' [35;22m[-Wunused-parameter][0m
   948 | static void FLASH_MassErase(uint8_t VoltageRange, uint32_t Banks)
@@ -49,55 +78,27 @@ BOARD Acquisition
 <SDK>/f4-sdk/Src/stm32f4xx_hal_flash_ex.c:1063:75: [33;22mwarning: [0munused parameter 'Banks' [35;22m[-Wunused-parameter][0m
  1063 | static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WRPSector, uint32_t Banks)
 [35;22m      |                                                                  ~~~~~~~~~^~~~~[0m
->> [ 33%] CC 'stm32f4xx_hal_gpio.c'
->> [ 35%] CC 'stm32f4xx_hal_pwr.c'
->> [ 37%] CC 'stm32f4xx_hal_pwr_ex.c'
->> [ 38%] CC 'stm32f4xx_hal_rcc_ex.c'
->> [ 40%] CC 'stm32f4xx_hal_rcc.c'
->> [ 41%] CC 'stm32f4xx_hal_sd.c'
->> [ 43%] CC 'stm32f4xx_hal_spi.c'
->> [ 45%] CC 'stm32f4xx_hal_tim_ex.c'
->> [ 46%] CC 'stm32f4xx_hal_tim.c'
->> [ 48%] CC 'stm32f4xx_hal_uart.c'
->> [ 50%] CC 'system_stm32f4xx.c'
->> [ 51%] CC 'stm32f4xx_ll_sdmmc.c'
->> [ 53%] AS 'startup_stm32f411xe.s'
->> [ 54%] CC 'st_block.c'
->> [ 56%] CC 'st_link2.c'
->> [ 58%] CC 'st_nv.c'
->> [ 59%] CC 'st_diskio.c'
->> [ 61%] CC 'st_sdio_hal.c'
->> [ 62%] CC 'st_ads_hal.c'
->> [ 64%] CC 'st_radio_hal.c'
->> [ 66%] CC 'st_cal_service.c'
->> [ 67%] CC 'st_cal.c'
->> [ 69%] CC 'st_cal_input.c'
->> [ 70%] CC 'st_cal_view.c'
->> [ 72%] CC 'st_cal_endpoint.c'
->> [ 74%] CC 'st_cal_fatfs.c'
->> [ 75%] CC 'st_cal_system.c'
->> [ 77%] CC 'st_link_runtime.c'
->> [ 79%] CC 'st_reference.c'
->> [ 80%] CC 'reference_main.c'
->> [ 82%] CC 'st_pairing.c'
->> [ 83%] CC 'st_journal.c'
->> [ 85%] CC 'st_console.c'
->> [ 87%] CC 'st_flash_journal.c'
->> [ 88%] CC 'aes.c'
->> [ 90%] CC 'st_ignition.c'
->> [ 91%] CC 'st_auto_link.c'
->> [ 93%] CC 'st_ignition_f4.c'
->> [ 95%] CC 'st_battery.c'
->> [ 96%] CC 'st_task.c'
->> [ 98%] CC 'st_frame.c'
->> [100%] CC 'st_session_zero.c'
+>> [ 79%] CC 'stm32f4xx_hal_gpio.c'
+>> [ 80%] CC 'stm32f4xx_hal_pwr.c'
+>> [ 82%] CC 'stm32f4xx_hal_pwr_ex.c'
+>> [ 84%] CC 'stm32f4xx_hal_rcc.c'
+>> [ 85%] CC 'stm32f4xx_hal_rcc_ex.c'
+>> [ 87%] CC 'stm32f4xx_hal_sd.c'
+>> [ 88%] CC 'stm32f4xx_hal_spi.c'
+>> [ 90%] CC 'stm32f4xx_hal_tim_ex.c'
+>> [ 92%] CC 'stm32f4xx_hal_tim.c'
+>> [ 93%] CC 'stm32f4xx_hal_uart.c'
+>> [ 95%] CC 'stm32f4xx_ll_sdmmc.c'
+>> [ 96%] AS 'startup_stm32f411xe.s'
+>> [ 98%] CC 'system_stm32f4xx.c'
+>> [100%] CC 'st_task.c'
 
 [ INFO ] start linking ...
 
 Memory region         Used Size  Region Size  %age Used
          VECTORS:         408 B        32 KB      1.25%
-           FLASH:       73700 B       192 KB     37.49%
-             RAM:       57776 B       128 KB     44.08%
+           FLASH:       81272 B       192 KB     41.34%
+             RAM:       64464 B       128 KB     49.18%
 
 [ INFO ] start outputting files ...
 
@@ -109,101 +110,104 @@ file path: "<TEMP>\Acquisition\SwiftThrust_Acquisition.hex"
 
 file path: "<TEMP>\Acquisition\SwiftThrust_Acquisition.bin"
 
-[ DONE ] build successfully !, elapsed time 0:0:15
+[ DONE ] build successfully !, elapsed time 0:0:11
 
 
    text	   data	    bss	    dec	    hex	filename
-  73984	    124	  57648	 131756	  202ac	<TEMP>\Acquisition\SwiftThrust_Acquisition.elf
+  81556	    124	  64336	 146016	  23a60	<TEMP>\Acquisition\SwiftThrust_Acquisition.elf
 
 PASS retained application entry/IRQ symbols: ADC_IRQHandler, Capture_ClockFaultIsr, DMA2_Stream0_IRQHandler, DMA2_Stream3_IRQHandler, DMA2_Stream5_IRQHandler, DMA2_Stream6_IRQHandler, EXTI15_10_IRQHandler, HAL_RCC_CSSCallback, HAL_SD_MspInit, HAL_SPI_MspInit, HAL_SPI_TxRxCpltCallback, HAL_TIM_Base_MspInit, IgnitionPulse_FaultIsr, NMI_Handler, SDIO_IRQHandler, SPI1_IRQHandler, SysTick_Handler, SystemClock_Config, TIM5_IRQHandler, USART2_IRQHandler, main, st_cal_endpoint_step, st_console_feed, st_f4_capture_drdy, st_fatfs_worker_step, st_journal_open, st_link_server_step
 PASS linked application ELF, actual board handlers, no undefined symbols.
 PASS load sections exclude NV region 0x8008000..0x8010000
 Sparse HEX + ELF saved in dist/Acquisition (no BIN spanning NV holes).
-SHA256 Acquisition/board/link_check_main.c 5a7a66830e25785ce002710c8b68bd707d98fdfd9e134181badb2caca0f5aac8
-SHA256 Acquisition/src/st_ads.c 5571c8d8356b504a59f67eeb1e2d5cf7cc36e6d94a331f7911aa0dc3becbe9b9
-SHA256 Acquisition/src/st_core.c 34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8
-SHA256 Acquisition/src/st_debug.c 5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64
-SHA256 Acquisition/src/st_logger.c 6b34e2c4f57e18e7b17b56ecdc92a2f46d0c524ed516198dc0d36214fe4f9681
-SHA256 Acquisition/src/st_protocol.c cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9
-SHA256 Acquisition/src/st_radio.c c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166
-SHA256 Acquisition/ports/st_f4_capture.c fd7f9efe75fe8cb43bc916db5d3fee2dddb7700fafef1a56beb76fd054a9b83b
-SHA256 Acquisition/ports/st_fatfs_worker.c 87e5ffc80c69b2c81d49f33be98d96f2ac05975d536d4e0356d829d79e37f33f
-SHA256 Acquisition/ports/st_debug_uart_hal.c 9bf7039a1c016a9d953f08d9232889550993772ca88dd93693c31cdf4981305d
-SHA256 Acquisition/vendor/semtech_sx128x/sx128x.c 601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce
-SHA256 Acquisition/src/st_link2.c de8a4538955f70cbabbc2c318e5c8b6ff682dc1a0b455b8e3e1b2c4d106b0b5b
-SHA256 Acquisition/src/st_block.c ad108c5001481ea463dc8c09d05c13c6f6fe8d46789c806523aa01ca2ff83cce
-SHA256 Acquisition/src/st_nv.c a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102
-SHA256 Acquisition/ports/st_diskio.c 6e83666d557634404362aa74afba3ba436f98a0f4e957d9796df1e7465545121
-SHA256 Acquisition/ports/st_sdio_hal.c eac371ffddd4f778dca4fed9d5984ff93d2dc9f82b3399ebd74713409ed48e7b
-SHA256 Acquisition/ports/st_ads_hal.c b60ea5d64fe23890555c261f99ed8ed007c000e48d355ee8135788b03d55a94d
-SHA256 Acquisition/ports/st_radio_hal.c 61706294a18766cd212f663928e93c35cbee19324bb3a232f32c643d945eee7c
-SHA256 Acquisition/src/st_cal.c 62b9da3a3756fe7b65cb9dbcb16fa3d5fe27c56615d6f8f37e216c181f709674
-SHA256 Acquisition/src/st_cal_service.c 9356e7ba2b2b199a14c4ae8dfeee5b117dfd4d2f8919e0f6e5073bb010096d50
-SHA256 Acquisition/src/st_cal_input.c 975c605e05a924e4530d26ccddcb00563e214c135f78cc53b9e9e1f017b4fd44
-SHA256 Acquisition/src/st_cal_view.c 7890a758ab3add4fa5d3eefd7442cbd3f0c8c81d9c4e2353e3aa15d292bb2055
-SHA256 Acquisition/src/st_cal_endpoint.c a43d3157fe80b972d67854d5d58eaf85c1f85b8db410759d4d51154b7a45fb9d
-SHA256 Acquisition/ports/st_cal_fatfs.c 19420ba3e5de4d2b17ebd033b9b019326e2393663529efb55ceb3708f773dee6
-SHA256 Acquisition/ports/st_cal_system.c 60d9b0979d97ab00b6f2910fe9a43ea53e59ad8bfcd6e7a10e4e269f2fde7884
-SHA256 Acquisition/src/st_link_runtime.c 4220f26a50a181659fa08ea14b1c2c2ace2170e8b1630a41c0a12963efd7e008
-SHA256 Acquisition/board/reference_main.c 1c3ae78840c6261e85d7655f1a2ecb7ea2526b1f5907b8cb6ee426eed104cb4e
-SHA256 Acquisition/src/st_reference.c 5ab07f909e1adcbbaac75109bf0b04b7ef865670cc38525c9fc3d73e87811950
-SHA256 Acquisition/src/st_pairing.c cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4
-SHA256 Acquisition/src/st_journal.c aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c
-SHA256 Acquisition/src/st_console.c 400ec1bacf9af385fbc83de4d61b94f2ff41210c723f057d939c0877fd8d7795
-SHA256 Acquisition/ports/st_flash_journal.c a8a7d27cb3290036715aa3829fe254975841c8e1375525d826ab7d2a0f026183
-SHA256 Acquisition/src/st_ignition.c 4bdd16a974de09d5ef109d73a1844b2bab8cc36f2e7ab5ef5b567330a7b2c99a
-SHA256 Acquisition/vendor/tiny_aes/aes.c f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e
-SHA256 Acquisition/src/st_auto_link.c 2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29
-SHA256 Acquisition/ports/st_ignition_f4.c 0de691f1d6beeb64b71788e014add9c66d675afa4d9ff4553bb2a9f56ac82d3c
-SHA256 Acquisition/src/st_battery.c dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d
-SHA256 Acquisition/src/st_frame.c 706d8ee3bb95b903922f43e1e0e5765c925c1e8876ee6feeb001b22d4dd3a7f6
+SHA256 Acquisition/Core/Src/reference_main.c ae11f494ba6185e2b7be56adb7152ee6e5e7a5acc356c6744bce09c547d1939b
+SHA256 Acquisition/APP/Src/st_console.c 7869d2fee31e667331be12bf7cf9c5bf93d1ec2237f0ee2423ce2faa6de09496
+SHA256 Acquisition/APP/Src/st_reference.c 13514c167817b4c43f3b7386e4281cc58e65de906b0180d66384059ff6b2c0a0
+SHA256 Acquisition/BSP/Src/st_ads_hal.c b60ea5d64fe23890555c261f99ed8ed007c000e48d355ee8135788b03d55a94d
+SHA256 Acquisition/BSP/Src/st_debug_uart_hal.c 9bf7039a1c016a9d953f08d9232889550993772ca88dd93693c31cdf4981305d
+SHA256 Acquisition/BSP/Src/st_f4_capture.c fd7f9efe75fe8cb43bc916db5d3fee2dddb7700fafef1a56beb76fd054a9b83b
+SHA256 Acquisition/BSP/Src/st_flash_journal.c 5aad622a93f5fc365da8104260b17e0f93a456618734e8fb92ef21f4ec17a077
+SHA256 Acquisition/BSP/Src/st_ignition_f4.c 8b9bdb134463a2e02311b54c3061b20f365610aa59e9613971051ec65f6bc35d
+SHA256 Acquisition/BSP/Src/st_radio_hal.c 70d717e3e6ee607e30607a975947dd9ae78fdb98d53d5b95bd6794687f23f756
+SHA256 Acquisition/Common/Src/st_core.c 34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8
+SHA256 Acquisition/Common/Src/st_debug.c 5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64
+SHA256 Acquisition/Devices/Src/st_ads.c 5571c8d8356b504a59f67eeb1e2d5cf7cc36e6d94a331f7911aa0dc3becbe9b9
+SHA256 Acquisition/Devices/Src/st_battery.c dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d
+SHA256 Acquisition/Devices/Src/st_radio.c c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166
+SHA256 Acquisition/Modules/Src/st_auto_link.c 2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29
+SHA256 Acquisition/Modules/Src/st_block.c ad108c5001481ea463dc8c09d05c13c6f6fe8d46789c806523aa01ca2ff83cce
+SHA256 Acquisition/Modules/Src/st_cal.c 70102b42e03690b7e0d82b14863842b7c9b49e5c3c19f85699c871126443d452
+SHA256 Acquisition/Modules/Src/st_cal_endpoint.c 17c087e03ae30254295e11dceb5a5b98ba923a2267d4a0b5c4547c69dbc71b16
+SHA256 Acquisition/Modules/Src/st_cal_input.c 975c605e05a924e4530d26ccddcb00563e214c135f78cc53b9e9e1f017b4fd44
+SHA256 Acquisition/Modules/Src/st_cal_service.c ab0ba5aec1fda55401890da8915a1ead81d86903cf9694079fce131a8aff7d31
+SHA256 Acquisition/Modules/Src/st_cal_view.c 496dcf0b2d32ba4955f517892ac34560555c40885d7d7e47c6f891a159269c06
+SHA256 Acquisition/Modules/Src/st_frame.c c41c6b65669a160149b4a601464bbe092f145cfe5a6e7cd0234e5cd442cadcfa
+SHA256 Acquisition/Modules/Src/st_ignition.c 1bc6eccccdb3c7af724520474717b7dfef32646aea949d43ad83040e14f1b1df
+SHA256 Acquisition/Modules/Src/st_journal.c aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c
+SHA256 Acquisition/Modules/Src/st_link2.c 801e652213c92b2e0cbb45746ec3fc2973ccb47dfbbf8b2ed40c5a67c2cfbd0d
+SHA256 Acquisition/Modules/Src/st_link_runtime.c ee64680346612afcdd411ea4b8db3f4be9f021284a1ab741539597e3ee06cfbb
+SHA256 Acquisition/Modules/Src/st_logger.c 6b34e2c4f57e18e7b17b56ecdc92a2f46d0c524ed516198dc0d36214fe4f9681
+SHA256 Acquisition/Modules/Src/st_nv.c a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102
+SHA256 Acquisition/Modules/Src/st_pairing.c cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4
+SHA256 Acquisition/Modules/Src/st_protocol.c cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9
+SHA256 Acquisition/Modules/Src/st_session_zero.c ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df
+SHA256 Acquisition/FATFS/App/st_cal_fatfs.c e4be5e4807677dfd4dd4ee67162b82b3b18cab4dab3c9deb2dd7e693ca039626
+SHA256 Acquisition/FATFS/App/st_cal_system.c e4881104db9be61bdc5ca39d96a216de9bd422a91a72754cb080977876b4b1e9
+SHA256 Acquisition/FATFS/App/st_fatfs_worker.c d78b44c635849ddc5237c76e63dc0e76e6d714a86994fdfc002bc002b0e7e305
+SHA256 Acquisition/FATFS/Target/st_diskio.c 6e83666d557634404362aa74afba3ba436f98a0f4e957d9796df1e7465545121
+SHA256 Acquisition/FATFS/Target/st_sdio_hal.c eac371ffddd4f778dca4fed9d5984ff93d2dc9f82b3399ebd74713409ed48e7b
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.c 601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce
+SHA256 Acquisition/Middlewares/Third_Party/tiny_aes/aes.c f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e
+SHA256 Acquisition/tests/link_check_main.c 5a7a66830e25785ce002710c8b68bd707d98fdfd9e134181badb2caca0f5aac8
 SHA256 Common/Src/st_task.c bd423410290c533af04dc69111e59f16072a1cd62e12a9cad6ee210a4ab35816
-SHA256 Acquisition/src/st_session_zero.c ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df
-SHA256 Acquisition/board/reference_memory.ld 52da7569b838506587b30b40a4060ccb1c378d31b5edc1e637ceaf2bd6c28726
-SHA256 Acquisition/.eide/eide.yml 663a6014150db51e70ec9743ba6b9e6ec1711840a6368dbec036faf1aa0ca016
-SHA256 Acquisition/board/stm32f4xx_hal_conf.h fbf8b20bd5c7be5f413f43cdaef96979603c29f14f4ec407c2a78b3389832198
-SHA256 Acquisition/include/st_ads.h 1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6
-SHA256 Acquisition/include/st_auto_link.h 1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb
-SHA256 Acquisition/include/st_battery.h efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f
-SHA256 Acquisition/include/st_block.h 1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f
-SHA256 Acquisition/include/st_bsp.h 7e0b3695a4d22eacf05c4da881cd892239e0ef2a77a9a456b453feb013211954
-SHA256 Acquisition/include/st_cal.h b4650fb9ca4e3dcaab7ec8829ca71e11f257c970b66ef38dce48eec755eb811c
-SHA256 Acquisition/include/st_cal_endpoint.h 99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff
-SHA256 Acquisition/include/st_cal_input.h 8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc
-SHA256 Acquisition/include/st_cal_service.h 14130280ebe0f0916659995255eee18cebf552c9a26b490d083c86915ad1ef89
-SHA256 Acquisition/include/st_console.h 425247ce9f76d52c62207b6ee2537a9166aedfd99aa49454161e04ff5513fd07
-SHA256 Acquisition/include/st_core.h ddfd1574e37b2aa533f3aa5039527baa25f68f863cdbe18e385c6ff247603e4f
-SHA256 Acquisition/include/st_debug.h 1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8
-SHA256 Acquisition/include/st_ignition.h bf981039dd031969ec3f82d71a964ef79f9fa47edc2aba1dd7f591771c8299d3
-SHA256 Acquisition/include/st_journal.h 648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379
-SHA256 Acquisition/include/st_link2.h 9ed899446c5b27443a6cff5f9659008727cf7d22222ab71a03103793010ca35a
-SHA256 Acquisition/include/st_link_runtime.h e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e
-SHA256 Acquisition/include/st_nv.h a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004
-SHA256 Acquisition/include/st_pairing.h 0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998
-SHA256 Acquisition/include/st_radio.h a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a
-SHA256 Acquisition/include/st_reference.h 38af03585c3c697480a7a80eecaf829bf6acceeda7a518bb20aed5a3c18754eb
-SHA256 Acquisition/include/st_session_zero.h 6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23
-SHA256 Acquisition/ports/fatfs_config/ffconf.h 34ea22cf74dc2c21172929a7d8373cced945b1803ef56e52d7127fb1f42973f7
-SHA256 Acquisition/ports/st_ads_hal.h 85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81
-SHA256 Acquisition/ports/st_cal_fatfs.h 62dbb53f6006ec81b2e8b6377d1e0c05a2d481c1e3a43e3d6d407d83fb766715
-SHA256 Acquisition/ports/st_cal_system.h 4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a
-SHA256 Acquisition/ports/st_debug_uart_hal.h 5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff
-SHA256 Acquisition/ports/st_diskio.h 662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23
-SHA256 Acquisition/ports/st_f4_capture.h e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43
-SHA256 Acquisition/ports/st_fatfs_worker.h e0b2e383aac4a8bd007380a39a45fa676b57a6821bbc6dfe608c619bd7d44b5b
-SHA256 Acquisition/ports/st_flash_journal.h 8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3
-SHA256 Acquisition/ports/st_ignition_f4.h 2a56b15aa4c3835ac538e1a5bb6d557b163f25e5c5f300ebd3be7f93e9323e4f
-SHA256 Acquisition/ports/st_radio_hal.h fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039
-SHA256 Acquisition/ports/st_sdio_hal.h e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c
-SHA256 Common/Inc/st_project_config.h b34ebf67ffe17b2cc2730b857bf0bfc61c3416f9a694e219c22906a62d0bdef3
+SHA256 Acquisition/reference_memory.ld 52da7569b838506587b30b40a4060ccb1c378d31b5edc1e637ceaf2bd6c28726
+SHA256 Acquisition/.eide/eide.yml bd010395e4ed10128d7a795b2ed8534b17f0d794b3db60b8f886fd260009f460
+SHA256 Acquisition/APP/Inc/st_console.h c5ddfe6c087e274e1f9a67a585983c66942c62e58d236976c2e9e119188c10f4
+SHA256 Acquisition/APP/Inc/st_reference.h 3c30d15897e7b57a261bf178afe44b90a0c55b5eeb559f499886866f63860b5f
+SHA256 Acquisition/BSP/Inc/st_ads_hal.h 85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81
+SHA256 Acquisition/BSP/Inc/st_bsp.h 1121cfcfec7038a67719fe93cbf9054a62986ba715d65416905b3afc5bdd02e4
+SHA256 Acquisition/BSP/Inc/st_debug_uart_hal.h 5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff
+SHA256 Acquisition/BSP/Inc/st_f4_capture.h e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43
+SHA256 Acquisition/BSP/Inc/st_flash_journal.h 8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3
+SHA256 Acquisition/BSP/Inc/st_ignition_f4.h cbabb0c708a7abbacdabe7426bca0b4239f97e8872a79198cc5e39da54cb219c
+SHA256 Acquisition/BSP/Inc/st_radio_hal.h fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039
+SHA256 Acquisition/Common/Inc/st_core.h 5e35ce2640cfefcd0dc9be30a4428072523198b2db7f087965ca6ed8fb5d8d28
+SHA256 Acquisition/Common/Inc/st_debug.h 1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8
+SHA256 Acquisition/Core/Inc/stm32f4xx_hal_conf.h fbf8b20bd5c7be5f413f43cdaef96979603c29f14f4ec407c2a78b3389832198
+SHA256 Acquisition/Devices/Inc/st_ads.h 1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6
+SHA256 Acquisition/Devices/Inc/st_battery.h efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f
+SHA256 Acquisition/Devices/Inc/st_radio.h a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a
+SHA256 Acquisition/FATFS/App/st_cal_fatfs.h 28407186a173a5ee0c19ffc064e8132a33b1edac5151ed372a51eb829325c066
+SHA256 Acquisition/FATFS/App/st_cal_system.h 4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a
+SHA256 Acquisition/FATFS/App/st_fatfs_worker.h e2eb9410cb410a2c8d413a72bd75c766639ab01f6d4521ffa42b9c6f8cbf1e0c
+SHA256 Acquisition/FATFS/Target/ffconf.h ba3ea9271c15c60da74e2f5dd33808be71d1a62fb46909713d3f17e39902f92b
+SHA256 Acquisition/FATFS/Target/st_diskio.h 662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23
+SHA256 Acquisition/FATFS/Target/st_sdio_hal.h e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.h df7ca50435c762d15574eb3f28cfe8d205e1ce144f2f2485fbd47781ee198f85
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_hal.h 7d6e914f94bc04f0624456846842b46da917abac65101e8e9c113f09b93f96e2
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_regs.h 76789662727b0d0df8d0a9dfb3bf64fd063bed72fdd4d25b5e688c826f09ccb9
+SHA256 Acquisition/Modules/Inc/st_auto_link.h 1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb
+SHA256 Acquisition/Modules/Inc/st_block.h 1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f
+SHA256 Acquisition/Modules/Inc/st_cal.h de117ab00e6b49cbb16b924f17d3351859588e8f71663c7aa596a54255c3f201
+SHA256 Acquisition/Modules/Inc/st_cal_endpoint.h 99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff
+SHA256 Acquisition/Modules/Inc/st_cal_input.h 8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc
+SHA256 Acquisition/Modules/Inc/st_cal_service.h 13c6f3dd12c5659f8de1c0e7762cc519c76d9a1c88b4b5b17f3677f2fd2ddcbf
+SHA256 Acquisition/Modules/Inc/st_ignition.h 4c46555018c9077eb4fe732500703f7f67b6be797b7231aa021a6b35f7ac6bcf
+SHA256 Acquisition/Modules/Inc/st_journal.h 648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379
+SHA256 Acquisition/Modules/Inc/st_link2.h b7386e0c4a6517fe977f54960f5649b5f3b5e3af7a66d2019e6a8c3af34014f0
+SHA256 Acquisition/Modules/Inc/st_link_runtime.h e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e
+SHA256 Acquisition/Modules/Inc/st_nv.h a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004
+SHA256 Acquisition/Modules/Inc/st_pairing.h 0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998
+SHA256 Acquisition/Modules/Inc/st_session_zero.h 6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23
+SHA256 Common/Inc/st_project_config.h 1cc9968627d41ee495688cf538e2235c4fcb0d418e37533ae0d768f3af35532c
 SHA256 Common/Inc/st_task.h 8832cfeda61dbaa392bcba2900726be52411e968f8720cab43c336257b2ef1b4
-SHA256 Controller/include/st_cal_remote.h 30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c
-SHA256 Controller/include/st_cal_ui.h 1d8f1982c0640b346fd265d51def2573a8138bb6a23eea543edf290a365753e3
-SHA256 Controller/include/st_controller_bsp.h 363e2672f6563b39813364cb96dd76a53dfd56b967a21f14ff74de0a59eb37ff
-SHA256 Controller/include/st_ui.h 271053b0a615626fc1589f663cd293aeebfbf6d294ea2e895248c47635b36b76
-SHA256 Controller/ports/st_g0_oled.h 4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091
+SHA256 Controller/APP/Inc/st_cal_ui.h 82f685bd264efa422c959b6756bdc4fe294a3ea696b648084fb3812a2cece449
+SHA256 Controller/APP/Inc/st_ui.h b28a81b22895835640ee1e6c97b2e208f250de94de14de79617400333e287f87
+SHA256 Controller/BSP/Inc/st_controller_bsp.h 958dcfcaa1966847870c834ec33d10bed7653a1567c689a560ae10c9ed1ccb38
+SHA256 Controller/BSP/Inc/st_g0_oled.h 4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091
+SHA256 Controller/Modules/Inc/st_cal_remote.h 30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c
 BOARD Controller
-[ INFO ] start building at 2026-11-08 01:10:56
+[ INFO ] start building at 2026-12-01 23:56:09
 
 [ TOOL ] arm-none-eabi-gcc.exe (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623
 
@@ -217,68 +221,68 @@ BOARD Controller
 
 [ INFO ] start compiling (jobs: 2) ...
 
->> [  1%] CC 'link_check_main.c'
->> [  3%] CC 'st_oled.c'
->> [  5%] CC 'st_raster.c'
->> [  7%] CC 'st_ui.c'
+>> [  1%] CC 'st_cal_ui.c'
+>> [  3%] CC 'reference_main.c'
+>> [  5%] CC 'st_ui.c'
+>> [  7%] CC 'st_raster.c'
 >> [  8%] CC 'st_g0_oled.c'
->> [ 10%] CC 'st_core.c'
->> [ 12%] CC 'st_protocol.c'
->> [ 14%] CC 'st_radio.c'
->> [ 16%] CC 'st_debug.c'
->> [ 17%] CC 'st_debug_uart_hal.c'
->> [ 19%] CC 'stm32g0xx_hal.c'
->> [ 21%] CC 'sx128x.c'
->> [ 23%] CC 'stm32g0xx_hal_adc_ex.c'
->> [ 25%] CC 'stm32g0xx_hal_adc.c'
->> [ 26%] CC 'stm32g0xx_hal_cortex.c'
->> [ 28%] CC 'stm32g0xx_hal_dma.c'
->> [ 30%] CC 'stm32g0xx_hal_dma_ex.c'
->> [ 32%] CC 'stm32g0xx_hal_flash.c'
->> [ 33%] CC 'stm32g0xx_hal_flash_ex.c'
->> [ 35%] CC 'stm32g0xx_hal_gpio.c'
->> [ 37%] CC 'stm32g0xx_hal_i2c_ex.c'
->> [ 39%] CC 'stm32g0xx_hal_pwr.c'
->> [ 41%] CC 'stm32g0xx_hal_pwr_ex.c'
->> [ 42%] CC 'stm32g0xx_hal_i2c.c'
->> [ 44%] CC 'stm32g0xx_hal_rcc.c'
->> [ 46%] CC 'stm32g0xx_hal_rcc_ex.c'
->> [ 48%] CC 'stm32g0xx_hal_spi.c'
->> [ 50%] CC 'stm32g0xx_hal_tim.c'
->> [ 51%] CC 'stm32g0xx_hal_tim_ex.c'
->> [ 53%] CC 'stm32g0xx_hal_uart_ex.c'
->> [ 55%] CC 'system_stm32g0xx.c'
->> [ 57%] AS 'startup_stm32g071xx.s'
->> [ 58%] CC 'stm32g0xx_hal_uart.c'
->> [ 60%] CC 'st_ui2.c'
->> [ 62%] CC 'st_link2.c'
->> [ 64%] CC 'st_nv.c'
->> [ 66%] CC 'st_radio_hal.c'
->> [ 67%] CC 'st_cal.c'
->> [ 69%] CC 'st_cal_service.c'
->> [ 71%] CC 'st_cal_view.c'
->> [ 73%] CC 'st_cal_ui.c'
->> [ 75%] CC 'st_cal_remote.c'
->> [ 76%] CC 'st_link_runtime.c'
->> [ 78%] CC 'st_reference.c'
->> [ 80%] CC 'reference_main.c'
->> [ 82%] CC 'st_pairing.c'
->> [ 83%] CC 'st_journal.c'
->> [ 85%] CC 'st_console.c'
->> [ 87%] CC 'st_flash_journal.c'
->> [ 89%] CC 'aes.c'
->> [ 91%] CC 'st_ignition.c'
->> [ 92%] CC 'st_auto_link.c'
->> [ 94%] CC 'st_task.c'
->> [ 96%] CC 'st_frame.c'
->> [ 98%] CC 'st_session_zero.c'
->> [100%] CC 'st_battery.c'
+>> [ 10%] CC 'st_ui2.c'
+>> [ 12%] CC 'st_oled.c'
+>> [ 14%] CC 'st_cal_remote.c'
+>> [ 16%] CC 'link_check_main.c'
+>> [ 17%] CC 'st_core.c'
+>> [ 19%] CC 'st_protocol.c'
+>> [ 21%] CC 'st_debug.c'
+>> [ 23%] CC 'st_radio.c'
+>> [ 25%] CC 'st_debug_uart_hal.c'
+>> [ 26%] CC 'sx128x.c'
+>> [ 28%] CC 'st_nv.c'
+>> [ 30%] CC 'st_link2.c'
+>> [ 32%] CC 'st_radio_hal.c'
+>> [ 33%] CC 'st_cal.c'
+>> [ 35%] CC 'st_cal_service.c'
+>> [ 37%] CC 'st_cal_view.c'
+>> [ 39%] CC 'st_link_runtime.c'
+>> [ 41%] CC 'st_reference.c'
+>> [ 42%] CC 'st_pairing.c'
+>> [ 44%] CC 'st_journal.c'
+>> [ 46%] CC 'st_console.c'
+>> [ 48%] CC 'st_flash_journal.c'
+>> [ 50%] CC 'aes.c'
+>> [ 51%] CC 'st_ignition.c'
+>> [ 53%] CC 'st_auto_link.c'
+>> [ 55%] CC 'st_frame.c'
+>> [ 57%] CC 'st_session_zero.c'
+>> [ 58%] CC 'st_battery.c'
+>> [ 60%] CC 'stm32g0xx_hal.c'
+>> [ 62%] CC 'stm32g0xx_hal_adc_ex.c'
+>> [ 64%] CC 'stm32g0xx_hal_adc.c'
+>> [ 66%] CC 'stm32g0xx_hal_cortex.c'
+>> [ 67%] CC 'stm32g0xx_hal_dma.c'
+>> [ 69%] CC 'stm32g0xx_hal_dma_ex.c'
+>> [ 71%] CC 'stm32g0xx_hal_flash.c'
+>> [ 73%] CC 'stm32g0xx_hal_flash_ex.c'
+>> [ 75%] CC 'stm32g0xx_hal_gpio.c'
+>> [ 76%] CC 'stm32g0xx_hal_i2c_ex.c'
+>> [ 78%] CC 'stm32g0xx_hal_pwr.c'
+>> [ 80%] CC 'stm32g0xx_hal_pwr_ex.c'
+>> [ 82%] CC 'stm32g0xx_hal_i2c.c'
+>> [ 83%] CC 'stm32g0xx_hal_rcc.c'
+>> [ 85%] CC 'stm32g0xx_hal_rcc_ex.c'
+>> [ 87%] CC 'stm32g0xx_hal_spi.c'
+>> [ 89%] CC 'stm32g0xx_hal_tim.c'
+>> [ 91%] CC 'stm32g0xx_hal_tim_ex.c'
+>> [ 92%] CC 'stm32g0xx_hal_uart_ex.c'
+>> [ 94%] CC 'system_stm32g0xx.c'
+>> [ 96%] AS 'startup_stm32g071xx.s'
+>> [ 98%] CC 'stm32g0xx_hal_uart.c'
+>> [100%] CC 'st_task.c'
 
 [ INFO ] start linking ...
 
 Memory region         Used Size  Region Size  %age Used
-           FLASH:       62664 B       124 KB     49.35%
-             RAM:       10336 B        32 KB     31.54%
+           FLASH:       73272 B       124 KB     57.71%
+             RAM:       10480 B        32 KB     31.98%
 
 [ INFO ] start outputting files ...
 
@@ -290,91 +294,95 @@ file path: "<TEMP>\Controller\SwiftThrust_Controller.hex"
 
 file path: "<TEMP>\Controller\SwiftThrust_Controller.bin"
 
-[ DONE ] build successfully !, elapsed time 0:0:13
+[ DONE ] build successfully !, elapsed time 0:0:10
 
 
    text	   data	    bss	    dec	    hex	filename
-  62568	     92	  10240	  72900	  11cc4	<TEMP>\Controller\SwiftThrust_Controller.elf
+  73176	     92	  10384	  83652	  146c4	<TEMP>\Controller\SwiftThrust_Controller.elf
 
 PASS retained application entry/IRQ symbols: ADC1_COMP_IRQHandler, EXTI4_15_IRQHandler, HAL_I2C_MspInit, HAL_SPI_MspInit, HAL_TIM_Encoder_MspInit, I2C1_IRQHandler, SysTick_Handler, SystemClock_Config, USART1_IRQHandler, main, st_cal_remote_step, st_console_feed, st_journal_open, st_link_client_step, st_oled_service, st_ui2_handle, st_ui2_render
 PASS linked application ELF, actual board handlers, no undefined symbols.
 PASS load sections exclude NV region 0x801f000..0x8020000
 Sparse HEX + ELF saved in dist/Controller (no BIN spanning NV holes).
-SHA256 Controller/board/link_check_main.c 7bab8290712a545a75244a6591171d4a5a5a9a9aacb9a6b034bb8adea3cf97d3
-SHA256 Controller/src/st_oled.c b62c7def77658e989c69bcd0f32140aa61b619ce8e1b11519661cefd78061f9c
-SHA256 Controller/src/st_raster.c 27a24bcdf91bb661ecb672c7c7008d643e8474c80d27e05fc1d8bba370111688
-SHA256 Controller/src/st_ui.c 7fb36903e44832e27806854b1788f411a2cb6deb0c88c1bf8c102d0658f8b029
-SHA256 Controller/ports/st_g0_oled.c 9d67b871cb551e7483512f2754ec19451ea01254f8e80068b6577fb9a2da4716
-SHA256 Acquisition/src/st_core.c 34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8
-SHA256 Acquisition/src/st_protocol.c cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9
-SHA256 Acquisition/src/st_radio.c c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166
-SHA256 Acquisition/src/st_debug.c 5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64
-SHA256 Acquisition/ports/st_debug_uart_hal.c 9bf7039a1c016a9d953f08d9232889550993772ca88dd93693c31cdf4981305d
-SHA256 Acquisition/vendor/semtech_sx128x/sx128x.c 601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce
-SHA256 Acquisition/src/st_link2.c de8a4538955f70cbabbc2c318e5c8b6ff682dc1a0b455b8e3e1b2c4d106b0b5b
-SHA256 Controller/src/st_ui2.c 7e08be8a67c956087c181601f496325e72f47f491bb37159df2cf441b31422ed
-SHA256 Acquisition/src/st_nv.c a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102
-SHA256 Acquisition/ports/st_radio_hal.c 61706294a18766cd212f663928e93c35cbee19324bb3a232f32c643d945eee7c
-SHA256 Acquisition/src/st_cal.c 62b9da3a3756fe7b65cb9dbcb16fa3d5fe27c56615d6f8f37e216c181f709674
-SHA256 Acquisition/src/st_cal_service.c 9356e7ba2b2b199a14c4ae8dfeee5b117dfd4d2f8919e0f6e5073bb010096d50
-SHA256 Controller/src/st_cal_ui.c ccfb2ae7e61d2e54776ac8f906fcf2dd8f3b08081dd7ee6091d2db562d0780ec
-SHA256 Acquisition/src/st_cal_view.c 7890a758ab3add4fa5d3eefd7442cbd3f0c8c81d9c4e2353e3aa15d292bb2055
-SHA256 Controller/src/st_cal_remote.c 55aa38ad94a91d5db562c07e8e116a4b602a3f2707eff2f4ff89c4efd81121d5
-SHA256 Acquisition/src/st_link_runtime.c 4220f26a50a181659fa08ea14b1c2c2ace2170e8b1630a41c0a12963efd7e008
-SHA256 Controller/board/reference_main.c 77367fcf7eeaeb696faa23275f92262f6431fbad5f8a4dea06213b85a2d6f98a
-SHA256 Acquisition/src/st_reference.c 5ab07f909e1adcbbaac75109bf0b04b7ef865670cc38525c9fc3d73e87811950
-SHA256 Acquisition/src/st_pairing.c cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4
-SHA256 Acquisition/src/st_journal.c aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c
-SHA256 Acquisition/src/st_console.c 400ec1bacf9af385fbc83de4d61b94f2ff41210c723f057d939c0877fd8d7795
-SHA256 Acquisition/ports/st_flash_journal.c a8a7d27cb3290036715aa3829fe254975841c8e1375525d826ab7d2a0f026183
-SHA256 Acquisition/src/st_ignition.c 4bdd16a974de09d5ef109d73a1844b2bab8cc36f2e7ab5ef5b567330a7b2c99a
-SHA256 Acquisition/vendor/tiny_aes/aes.c f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e
-SHA256 Acquisition/src/st_auto_link.c 2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29
-SHA256 Acquisition/src/st_frame.c 706d8ee3bb95b903922f43e1e0e5765c925c1e8876ee6feeb001b22d4dd3a7f6
+SHA256 Controller/Core/Src/reference_main.c 667db1cbc42c1a7c9819f254d7a21d913a0bda4318a997a8ab0d274d703fba35
+SHA256 Controller/APP/Src/st_cal_ui.c e93e4d8e38490f3f187168872d2f2a586cddb59571868f7f35e28a7055ce72c2
+SHA256 Controller/APP/Src/st_raster.c 8c4d63e6220de64129160c478aad51cf847f246b1ec08ba743bf0763503d46a6
+SHA256 Controller/APP/Src/st_ui.c 99a80256c14bacffcb9ff6716e89380fe86bd3865a13cf05b88d8f5445653541
+SHA256 Controller/APP/Src/st_ui2.c 539f66633cec4e453657bf5b3c218cd65afc419ef10ad7ae4600dc172103ebc5
+SHA256 Controller/BSP/Src/st_g0_oled.c 9d67b871cb551e7483512f2754ec19451ea01254f8e80068b6577fb9a2da4716
+SHA256 Controller/Devices/Src/st_oled.c b62c7def77658e989c69bcd0f32140aa61b619ce8e1b11519661cefd78061f9c
+SHA256 Controller/Modules/Src/st_cal_remote.c 7df253cfb2d0d4318952352b36ec77bb913a76cb682d3456cd3c473f634b5378
+SHA256 Controller/tests/link_check_main.c 7bab8290712a545a75244a6591171d4a5a5a9a9aacb9a6b034bb8adea3cf97d3
+SHA256 Acquisition/Common/Src/st_core.c 34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8
+SHA256 Acquisition/Modules/Src/st_protocol.c cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9
+SHA256 Acquisition/Devices/Src/st_radio.c c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166
+SHA256 Acquisition/Common/Src/st_debug.c 5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64
+SHA256 Acquisition/BSP/Src/st_debug_uart_hal.c 9bf7039a1c016a9d953f08d9232889550993772ca88dd93693c31cdf4981305d
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.c 601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce
+SHA256 Acquisition/Modules/Src/st_link2.c 801e652213c92b2e0cbb45746ec3fc2973ccb47dfbbf8b2ed40c5a67c2cfbd0d
+SHA256 Acquisition/Modules/Src/st_nv.c a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102
+SHA256 Acquisition/BSP/Src/st_radio_hal.c 70d717e3e6ee607e30607a975947dd9ae78fdb98d53d5b95bd6794687f23f756
+SHA256 Acquisition/Modules/Src/st_cal.c 70102b42e03690b7e0d82b14863842b7c9b49e5c3c19f85699c871126443d452
+SHA256 Acquisition/Modules/Src/st_cal_service.c ab0ba5aec1fda55401890da8915a1ead81d86903cf9694079fce131a8aff7d31
+SHA256 Acquisition/Modules/Src/st_cal_view.c 496dcf0b2d32ba4955f517892ac34560555c40885d7d7e47c6f891a159269c06
+SHA256 Acquisition/Modules/Src/st_link_runtime.c ee64680346612afcdd411ea4b8db3f4be9f021284a1ab741539597e3ee06cfbb
+SHA256 Acquisition/APP/Src/st_reference.c 13514c167817b4c43f3b7386e4281cc58e65de906b0180d66384059ff6b2c0a0
+SHA256 Acquisition/Modules/Src/st_pairing.c cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4
+SHA256 Acquisition/Modules/Src/st_journal.c aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c
+SHA256 Acquisition/APP/Src/st_console.c 7869d2fee31e667331be12bf7cf9c5bf93d1ec2237f0ee2423ce2faa6de09496
+SHA256 Acquisition/BSP/Src/st_flash_journal.c 5aad622a93f5fc365da8104260b17e0f93a456618734e8fb92ef21f4ec17a077
+SHA256 Acquisition/Modules/Src/st_ignition.c 1bc6eccccdb3c7af724520474717b7dfef32646aea949d43ad83040e14f1b1df
+SHA256 Acquisition/Middlewares/Third_Party/tiny_aes/aes.c f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e
+SHA256 Acquisition/Modules/Src/st_auto_link.c 2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29
+SHA256 Acquisition/Modules/Src/st_frame.c c41c6b65669a160149b4a601464bbe092f145cfe5a6e7cd0234e5cd442cadcfa
+SHA256 Acquisition/Modules/Src/st_session_zero.c ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df
+SHA256 Acquisition/Devices/Src/st_battery.c dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d
 SHA256 Common/Src/st_task.c bd423410290c533af04dc69111e59f16072a1cd62e12a9cad6ee210a4ab35816
-SHA256 Acquisition/src/st_session_zero.c ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df
-SHA256 Acquisition/src/st_battery.c dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d
-SHA256 Controller/board/reference_memory.ld 61d2dc5835ce0e3d51837edd0c2700368b15ad942889dbc5e76186b5364366ea
-SHA256 Controller/.eide/eide.yml 64b6a2824c6f9192fddad712b81d2e707578df61e3afc49ed1499b6eea7279e7
-SHA256 Acquisition/include/st_ads.h 1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6
-SHA256 Acquisition/include/st_auto_link.h 1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb
-SHA256 Acquisition/include/st_battery.h efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f
-SHA256 Acquisition/include/st_block.h 1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f
-SHA256 Acquisition/include/st_bsp.h 7e0b3695a4d22eacf05c4da881cd892239e0ef2a77a9a456b453feb013211954
-SHA256 Acquisition/include/st_cal.h b4650fb9ca4e3dcaab7ec8829ca71e11f257c970b66ef38dce48eec755eb811c
-SHA256 Acquisition/include/st_cal_endpoint.h 99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff
-SHA256 Acquisition/include/st_cal_input.h 8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc
-SHA256 Acquisition/include/st_cal_service.h 14130280ebe0f0916659995255eee18cebf552c9a26b490d083c86915ad1ef89
-SHA256 Acquisition/include/st_console.h 425247ce9f76d52c62207b6ee2537a9166aedfd99aa49454161e04ff5513fd07
-SHA256 Acquisition/include/st_core.h ddfd1574e37b2aa533f3aa5039527baa25f68f863cdbe18e385c6ff247603e4f
-SHA256 Acquisition/include/st_debug.h 1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8
-SHA256 Acquisition/include/st_ignition.h bf981039dd031969ec3f82d71a964ef79f9fa47edc2aba1dd7f591771c8299d3
-SHA256 Acquisition/include/st_journal.h 648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379
-SHA256 Acquisition/include/st_link2.h 9ed899446c5b27443a6cff5f9659008727cf7d22222ab71a03103793010ca35a
-SHA256 Acquisition/include/st_link_runtime.h e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e
-SHA256 Acquisition/include/st_nv.h a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004
-SHA256 Acquisition/include/st_pairing.h 0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998
-SHA256 Acquisition/include/st_radio.h a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a
-SHA256 Acquisition/include/st_reference.h 38af03585c3c697480a7a80eecaf829bf6acceeda7a518bb20aed5a3c18754eb
-SHA256 Acquisition/include/st_session_zero.h 6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23
-SHA256 Acquisition/ports/fatfs_config/ffconf.h 34ea22cf74dc2c21172929a7d8373cced945b1803ef56e52d7127fb1f42973f7
-SHA256 Acquisition/ports/st_ads_hal.h 85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81
-SHA256 Acquisition/ports/st_cal_fatfs.h 62dbb53f6006ec81b2e8b6377d1e0c05a2d481c1e3a43e3d6d407d83fb766715
-SHA256 Acquisition/ports/st_cal_system.h 4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a
-SHA256 Acquisition/ports/st_debug_uart_hal.h 5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff
-SHA256 Acquisition/ports/st_diskio.h 662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23
-SHA256 Acquisition/ports/st_f4_capture.h e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43
-SHA256 Acquisition/ports/st_fatfs_worker.h e0b2e383aac4a8bd007380a39a45fa676b57a6821bbc6dfe608c619bd7d44b5b
-SHA256 Acquisition/ports/st_flash_journal.h 8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3
-SHA256 Acquisition/ports/st_ignition_f4.h 2a56b15aa4c3835ac538e1a5bb6d557b163f25e5c5f300ebd3be7f93e9323e4f
-SHA256 Acquisition/ports/st_radio_hal.h fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039
-SHA256 Acquisition/ports/st_sdio_hal.h e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c
-SHA256 Common/Inc/st_project_config.h b34ebf67ffe17b2cc2730b857bf0bfc61c3416f9a694e219c22906a62d0bdef3
+SHA256 Controller/reference_memory.ld 61d2dc5835ce0e3d51837edd0c2700368b15ad942889dbc5e76186b5364366ea
+SHA256 Controller/.eide/eide.yml 8418918ab5ad77de5cb752fd1c459b5c0acdac39952d4c7397df11950f621fdd
+SHA256 Acquisition/APP/Inc/st_console.h c5ddfe6c087e274e1f9a67a585983c66942c62e58d236976c2e9e119188c10f4
+SHA256 Acquisition/APP/Inc/st_reference.h 3c30d15897e7b57a261bf178afe44b90a0c55b5eeb559f499886866f63860b5f
+SHA256 Acquisition/BSP/Inc/st_ads_hal.h 85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81
+SHA256 Acquisition/BSP/Inc/st_bsp.h 1121cfcfec7038a67719fe93cbf9054a62986ba715d65416905b3afc5bdd02e4
+SHA256 Acquisition/BSP/Inc/st_debug_uart_hal.h 5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff
+SHA256 Acquisition/BSP/Inc/st_f4_capture.h e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43
+SHA256 Acquisition/BSP/Inc/st_flash_journal.h 8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3
+SHA256 Acquisition/BSP/Inc/st_ignition_f4.h cbabb0c708a7abbacdabe7426bca0b4239f97e8872a79198cc5e39da54cb219c
+SHA256 Acquisition/BSP/Inc/st_radio_hal.h fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039
+SHA256 Acquisition/Common/Inc/st_core.h 5e35ce2640cfefcd0dc9be30a4428072523198b2db7f087965ca6ed8fb5d8d28
+SHA256 Acquisition/Common/Inc/st_debug.h 1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8
+SHA256 Acquisition/Devices/Inc/st_ads.h 1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6
+SHA256 Acquisition/Devices/Inc/st_battery.h efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f
+SHA256 Acquisition/Devices/Inc/st_radio.h a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a
+SHA256 Acquisition/FATFS/App/st_cal_fatfs.h 28407186a173a5ee0c19ffc064e8132a33b1edac5151ed372a51eb829325c066
+SHA256 Acquisition/FATFS/App/st_cal_system.h 4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a
+SHA256 Acquisition/FATFS/App/st_fatfs_worker.h e2eb9410cb410a2c8d413a72bd75c766639ab01f6d4521ffa42b9c6f8cbf1e0c
+SHA256 Acquisition/FATFS/Target/ffconf.h ba3ea9271c15c60da74e2f5dd33808be71d1a62fb46909713d3f17e39902f92b
+SHA256 Acquisition/FATFS/Target/st_diskio.h 662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23
+SHA256 Acquisition/FATFS/Target/st_sdio_hal.h e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.h df7ca50435c762d15574eb3f28cfe8d205e1ce144f2f2485fbd47781ee198f85
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_hal.h 7d6e914f94bc04f0624456846842b46da917abac65101e8e9c113f09b93f96e2
+SHA256 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_regs.h 76789662727b0d0df8d0a9dfb3bf64fd063bed72fdd4d25b5e688c826f09ccb9
+SHA256 Acquisition/Modules/Inc/st_auto_link.h 1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb
+SHA256 Acquisition/Modules/Inc/st_block.h 1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f
+SHA256 Acquisition/Modules/Inc/st_cal.h de117ab00e6b49cbb16b924f17d3351859588e8f71663c7aa596a54255c3f201
+SHA256 Acquisition/Modules/Inc/st_cal_endpoint.h 99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff
+SHA256 Acquisition/Modules/Inc/st_cal_input.h 8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc
+SHA256 Acquisition/Modules/Inc/st_cal_service.h 13c6f3dd12c5659f8de1c0e7762cc519c76d9a1c88b4b5b17f3677f2fd2ddcbf
+SHA256 Acquisition/Modules/Inc/st_ignition.h 4c46555018c9077eb4fe732500703f7f67b6be797b7231aa021a6b35f7ac6bcf
+SHA256 Acquisition/Modules/Inc/st_journal.h 648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379
+SHA256 Acquisition/Modules/Inc/st_link2.h b7386e0c4a6517fe977f54960f5649b5f3b5e3af7a66d2019e6a8c3af34014f0
+SHA256 Acquisition/Modules/Inc/st_link_runtime.h e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e
+SHA256 Acquisition/Modules/Inc/st_nv.h a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004
+SHA256 Acquisition/Modules/Inc/st_pairing.h 0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998
+SHA256 Acquisition/Modules/Inc/st_session_zero.h 6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23
+SHA256 Common/Inc/st_project_config.h 1cc9968627d41ee495688cf538e2235c4fcb0d418e37533ae0d768f3af35532c
 SHA256 Common/Inc/st_task.h 8832cfeda61dbaa392bcba2900726be52411e968f8720cab43c336257b2ef1b4
-SHA256 Controller/board/stm32g0xx_hal_conf.h 9420f139e7a939eeef429666482ea2f4058c45b9b95817f96621c50e9d0f4a1a
-SHA256 Controller/include/st_cal_remote.h 30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c
-SHA256 Controller/include/st_cal_ui.h 1d8f1982c0640b346fd265d51def2573a8138bb6a23eea543edf290a365753e3
-SHA256 Controller/include/st_controller_bsp.h 363e2672f6563b39813364cb96dd76a53dfd56b967a21f14ff74de0a59eb37ff
-SHA256 Controller/include/st_ui.h 271053b0a615626fc1589f663cd293aeebfbf6d294ea2e895248c47635b36b76
-SHA256 Controller/ports/st_g0_oled.h 4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091
+SHA256 Controller/APP/Inc/st_cal_ui.h 82f685bd264efa422c959b6756bdc4fe294a3ea696b648084fb3812a2cece449
+SHA256 Controller/APP/Inc/st_ui.h b28a81b22895835640ee1e6c97b2e208f250de94de14de79617400333e287f87
+SHA256 Controller/BSP/Inc/st_controller_bsp.h 958dcfcaa1966847870c834ec33d10bed7653a1567c689a560ae10c9ed1ccb38
+SHA256 Controller/BSP/Inc/st_g0_oled.h 4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091
+SHA256 Controller/Core/Inc/stm32g0xx_hal_conf.h 9420f139e7a939eeef429666482ea2f4058c45b9b95817f96621c50e9d0f4a1a
+SHA256 Controller/Modules/Inc/st_cal_remote.h 30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c
+SHA256 Controller/APP/Src/st_font_subset.inc d04f5dd92b39d3a22f27921fc88151a2669b04b0b7ce0fabc7b528f4aeeef006
 Both reference applications linked. No hardware run, flashing, throughput or electrical validation is claimed.

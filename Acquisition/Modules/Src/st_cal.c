@@ -10,6 +10,34 @@ static bool gain_valid(uint8_t gain)
 {
     return gain && gain <= 128 && !(gain & (gain - 1u));
 }
+int64_t Scale_GetNominalSlope(StScaleConfig config)
+{
+    if (!config.range_milli || config.range_milli > 999999999u || !config.sensitivity_uv_v ||
+        config.sensitivity_uv_v < -9999 || config.sensitivity_uv_v > 9999)
+        return 0;
+    uint64_t force = config.range_milli;
+    switch (config.unit)
+    {
+    case ST_RANGE_N: force *= 1000000u; break;
+    case ST_RANGE_KN: force *= 1000000000u; break;
+    case ST_RANGE_KGF: force *= ST_CAL_G0_UM_S2; break;
+    case ST_RANGE_GF: force = (force * ST_CAL_G0_UM_S2 + 500u) / 1000u; break;
+    default: return 0;
+    }
+    int sensitivity = config.sensitivity_uv_v;
+    /* Gain 1, ratiometric, signed 24-bit ADC: 10^6 / 2^23 = 15625 / 131072.
+     * Divide before multiplying so large kN ranges do not overflow. */
+    uint64_t denominator = UINT64_C(131072) * (unsigned)(sensitivity < 0 ? -sensitivity : sensitivity);
+    int64_t slope = (int64_t)((force / denominator) * 15625u +
+                              ((force % denominator) * 15625u + denominator / 2u) / denominator);
+    return sensitivity < 0 ? -slope : slope;
+}
+bool Scale_IsConfigValid(StScaleConfig config)
+{
+    if (!config.nominal && !config.range_milli && !config.sensitivity_uv_v)
+        return (unsigned)config.unit <= ST_RANGE_GF;
+    return Scale_GetNominalSlope(config) != 0;
+}
 bool st_cal_binding_valid(st_cal_binding b)
 {
     bool adc_valid;
@@ -23,6 +51,10 @@ bool st_cal_binding_valid(st_cal_binding b)
                     b.adc_clock_hz && b.adc_clock_hz <= 8400000 && b.rate_millihz &&
                     (b.osr == 64 || (b.osr >= 128 && b.osr <= 8192 && !(b.osr & (b.osr - 1u)))) &&
                     gain_valid(b.gain1) && b.power_mode <= 2;
+    if (b.card_managed)
+        return adc_valid && b.adc_model == 1220 && b.profile_id == 1 && b.filter_id == 1 &&
+               !b.verified && !b.sensor_id && !b.config_id && !b.rated_force_nn &&
+               b.wire_count == 4 && b.gain0 == 1 && b.pga_bypass;
     return adc_valid && b.verified && b.profile_id && b.sensor_id && b.config_id && b.filter_id &&
            b.excitation_nominal_uv && b.adc_clock_hz && b.adc_clock_hz <= 8400000 &&
            b.rate_millihz && b.rated_force_nn && b.rated_force_nn <= (uint64_t)INT64_MAX / 2 &&
@@ -30,7 +62,8 @@ bool st_cal_binding_valid(st_cal_binding b)
 }
 bool st_cal_binding_equal(st_cal_binding a, st_cal_binding b)
 {
-    return a.profile_id == b.profile_id && a.sensor_id == b.sensor_id &&
+    return a.card_managed == b.card_managed && a.profile_id == b.profile_id &&
+           a.sensor_id == b.sensor_id &&
            a.config_id == b.config_id && a.filter_id == b.filter_id &&
            a.excitation_nominal_uv == b.excitation_nominal_uv &&
            a.rated_force_nn == b.rated_force_nn && a.adc_clock_hz == b.adc_clock_hz &&
@@ -53,7 +86,8 @@ bool st_cal_reference_force(st_cal_reference ref, int64_t *force)
     }
     else
     {
-        if (ref.gravity_um_s2 < 9000000 || ref.gravity_um_s2 > 11000000)
+        if (ref.gravity_um_s2 < ST_CAL_GRAVITY_MIN_UM_S2 ||
+            ref.gravity_um_s2 > ST_CAL_GRAVITY_MAX_UM_S2)
             return false;
         uint64_t mass_mg = ref.milli_units;
         if (ref.unit == ST_CAL_KILOGRAMS)
@@ -71,11 +105,12 @@ bool st_cal_reference_force(st_cal_reference ref, int64_t *force)
     *force = (int64_t)result;
     return true;
 }
-static bool policy_valid(st_cal_policy p)
+static bool policy_valid(st_cal_policy p, bool card_managed)
 {
     return p.samples >= ST_CAL_MIN_SAMPLES && p.samples <= ST_CAL_MAX_SAMPLES &&
            p.max_span_counts && p.max_span_counts <= 16777215 &&
-           p.min_delta_counts > p.max_span_counts && p.min_delta_counts <= 16777215 &&
+           p.min_delta_counts > (card_managed ? 0u : p.max_span_counts) &&
+           p.min_delta_counts <= 16777215 &&
            p.timeout_us > p.settle_us && p.timeout_us <= 60000000 &&
            p.zero_max_age_us >= p.timeout_us && p.zero_max_age_us <= 3600000000u;
 }
@@ -90,12 +125,32 @@ static int64_t slope_for(int64_t force, int32_t zero, int32_t loaded)
     int64_t slope = (force + span / 2) / span;
     return delta < 0 ? -slope : slope;
 }
+static bool Calibration_IsReferenceInRange(st_cal_binding binding, int64_t force)
+{
+    /* A card profile stores no inferred sensor rating. Keep arithmetic bounded. */
+    return force > 0 && (binding.card_managed ? force <= INT64_MAX / 2
+                                              : (uint64_t)force <= binding.rated_force_nn);
+}
+static bool Calibration_IsSpanValid(const st_cal_profile *p, int64_t span)
+{
+    if (span < p->policy.min_delta_counts)
+        return false;
+    if (!p->binding.card_managed)
+        return true;
+    int64_t zero_noise = (int64_t)p->zero.maximum - p->zero.minimum;
+    int64_t load_noise = (int64_t)p->loaded.maximum - p->loaded.minimum;
+    /* Require separation from noise even when the empty platform is very quiet. */
+    const unsigned noise_margin = 4;
+    int64_t noise = zero_noise > load_noise ? zero_noise : load_noise;
+    return span > noise_margin * (noise > 0 ? noise : 1);
+}
 static bool profile_valid(const st_cal_profile *p)
 {
     int64_t force;
     if (!p || !p->valid || !p->revision || !st_cal_binding_valid(p->binding) ||
-        !policy_valid(p->policy) || !st_cal_reference_force(p->reference, &force) ||
-        force != p->reference_force_nn || (uint64_t)force > p->binding.rated_force_nn ||
+        !policy_valid(p->policy, p->binding.card_managed) ||
+        !st_cal_reference_force(p->reference, &force) ||
+        force != p->reference_force_nn || !Calibration_IsReferenceInRange(p->binding, force) ||
         p->zero.count != p->policy.samples || p->loaded.count != p->policy.samples ||
         p->completed_us < p->began_us || p->zero.last_us < p->began_us ||
         p->completed_us < p->zero.last_us ||
@@ -111,7 +166,7 @@ static bool profile_valid(const st_cal_profile *p)
     }
     int64_t delta = (int64_t)p->loaded_raw - p->zero_raw, span = delta < 0 ? -delta : delta;
     return p->zero_raw == p->zero.mean && p->loaded_raw == p->loaded.mean &&
-           span >= p->policy.min_delta_counts && p->nano_newtons_per_count &&
+           Calibration_IsSpanValid(p, span) && p->nano_newtons_per_count &&
            p->nano_newtons_per_count == slope_for(force, p->zero_raw, p->loaded_raw);
 }
 size_t st_cal_profile_encode(const st_cal_profile *p, uint8_t out[ST_CAL_PROFILE_BYTES])
@@ -166,7 +221,7 @@ size_t st_cal_profile_encode(const st_cal_profile *p, uint8_t out[ST_CAL_PROFILE
         out[182] = b->input_mux;
         out[183] = b->pga_bypass ? 1 : 0;
         st_put32(out + 184, b->reference_uv);
-        st_put32(out + 188, 1); /* extension version */
+        st_put32(out + 188, b->card_managed ? 2u : 1u);
     }
     st_put32(out + CAL_CRC, st_crc32(out, CAL_CRC));
     return ST_CAL_PROFILE_BYTES;
@@ -186,8 +241,10 @@ bool st_cal_profile_decode(st_cal_profile *p, const uint8_t *in, size_t n)
     st_cal_binding *b = &result.binding;
     if (!memcmp(in + 176, "ADC1", 4))
     {
-        if (st_get32(in + 188) != 1 || in[183] > 1)
+        uint32_t version = st_get32(in + 188);
+        if ((version != 1 && version != 2) || in[183] > 1)
             return false;
+        b->card_managed = version == 2;
         b->adc_model = st_get16(in + 180);
         b->input_mux = in[182];
         b->pga_bypass = in[183] != 0;
@@ -213,7 +270,7 @@ bool st_cal_profile_decode(st_cal_profile *p, const uint8_t *in, size_t n)
     b->wire_count = in[50];
     b->power_mode = in[51];
     b->simulated = (st_get16(in + 10) & 2u) != 0;
-    b->verified = true;
+    b->verified = !b->card_managed;
     b->rated_force_nn = st_get64(in + 156);
     result.zero_raw = (int32_t)st_get32(in + 52);
     result.loaded_raw = (int32_t)st_get32(in + 56);
@@ -261,7 +318,7 @@ bool st_cal_begin(st_cal_workflow *w, st_cal_binding b, st_cal_policy policy,
     *w = (st_cal_workflow){.state = ST_CAL_INACTIVE};
     if (!idle)
         return fail(w, ST_CAL_BUSY);
-    if (!st_cal_binding_valid(b) || !policy_valid(policy))
+    if (!st_cal_binding_valid(b) || !policy_valid(policy, b.card_managed))
         return fail(w, ST_CAL_CONFIG);
     if (active->valid && !profile_valid(active))
         return fail(w, ST_CAL_CONFLICT);
@@ -311,7 +368,7 @@ bool st_cal_set_reference(st_cal_workflow *w, st_cal_reference ref)
         return false;
     int64_t force;
     if (!st_cal_reference_force(ref, &force) ||
-        (uint64_t)force > w->candidate.binding.rated_force_nn)
+        !Calibration_IsReferenceInRange(w->candidate.binding, force))
     {
         w->error = ST_CAL_REFERENCE;
         return false;
@@ -385,7 +442,7 @@ bool st_cal_feed(st_cal_workflow *w, st_cal_binding b, const st_capture *capture
             w->candidate.loaded_raw = window->mean;
             int64_t delta = (int64_t)window->mean - w->candidate.zero_raw,
                     span = delta < 0 ? -delta : delta;
-            if (span < w->candidate.policy.min_delta_counts)
+            if (!Calibration_IsSpanValid(&w->candidate, span))
                 return fail(w, ST_CAL_SPAN);
             w->candidate.nano_newtons_per_count =
                 slope_for(w->candidate.reference_force_nn, w->candidate.zero_raw, window->mean);
@@ -432,19 +489,23 @@ bool st_cal_commit(st_cal_workflow *w, st_cal_profile *active, st_cal_binding cu
     w->error = ST_CAL_OK;
     return true;
 }
+bool Scale_MatchesLogger(st_cal_binding b, const st_log_config *cfg)
+{
+    return cfg && st_cal_binding_valid(b) && cfg->clock_verified &&
+           cfg->adc_clock_hz == b.adc_clock_hz && cfg->osr == b.osr &&
+           cfg->rate_millihz == b.rate_millihz && cfg->gain_ch0 == b.gain0 &&
+           cfg->gain_ch1 == b.gain1 && cfg->simulated == b.simulated &&
+           b.adc_model == 1220 && cfg->adc_model == b.adc_model && cfg->reference_uv == b.reference_uv &&
+           cfg->input_mux == b.input_mux && cfg->pga_bypass == b.pga_bypass &&
+           cfg->excitation_uv == b.excitation_nominal_uv && cfg->operating_mode == b.power_mode;
+}
 bool st_cal_apply_logger(const st_cal_profile *p, st_cal_binding b, st_logger *logger)
 {
     if (!logger || logger->state != ST_IDLE || logger->inflight ||
         atomic_load(&logger->capture_enabled))
         return false;
     st_log_config *cfg = &logger->config;
-    if (!profile_valid(p) || !st_cal_binding_equal(p->binding, b) || !st_cal_binding_valid(b) ||
-        !cfg->clock_verified || cfg->adc_clock_hz != b.adc_clock_hz || cfg->osr != b.osr ||
-        cfg->rate_millihz != b.rate_millihz || cfg->gain_ch0 != b.gain0 ||
-        cfg->gain_ch1 != b.gain1 || cfg->simulated != b.simulated ||
-        b.adc_model != 1220 || cfg->adc_model != b.adc_model || cfg->reference_uv != b.reference_uv ||
-        cfg->input_mux != b.input_mux || cfg->pga_bypass != b.pga_bypass ||
-        cfg->excitation_uv != b.excitation_nominal_uv || cfg->operating_mode != b.power_mode)
+    if (!profile_valid(p) || !st_cal_binding_equal(p->binding, b) || !Scale_MatchesLogger(b, cfg))
     {
         cfg->calibration_valid = false;
         return false;

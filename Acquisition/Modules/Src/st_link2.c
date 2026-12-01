@@ -52,6 +52,22 @@ static uint8_t ack_flags(st2_server *s, st2_measurement m, uint8_t result)
 {
     return (uint8_t)(result | ((unsigned)s->logger->state << 3) | ((unsigned)(m.tf & 3u) << 6));
 }
+static void finish_output_task(st2_server *s)
+{
+    if (s->task.mode != ST_TASK_OUTPUT || !s->ignition ||
+        (s->task.state != ST_TASK_STARTING && s->task.state != ST_TASK_RUNNING))
+        return;
+    if (s->ignition->state == IGNITION_FAULT)
+        Task_CompleteOutput(&s->task, false);
+    else if (s->task.state == ST_TASK_RUNNING)
+    {
+        uint8_t result = s->ignition->output_result;
+        if (result == IGNITION_OUTPUT_ENDED || result == IGNITION_FAILED)
+            Task_CompleteOutput(&s->task, result == IGNITION_OUTPUT_ENDED);
+    }
+    else if (s->ignition->state == IGNITION_SAFE)
+        s->task.state = ST_TASK_STOPPED;
+}
 /* Logger progresses independently in its storage task. Upgrade the cached
  * acceptance exactly once on an observed terminal state; retries only read it. */
 static void finish_command(st2_server *s, st2_measurement m)
@@ -78,16 +94,7 @@ static void finish_command(st2_server *s, st2_measurement m)
     if (Task_IsRecordingMode(s->task.mode) && s->task.state == ST_TASK_RUNNING &&
         (s->logger->state == ST_FAULT || s->logger->state == ST_IDLE))
         s->task.state = ST_TASK_FAILED;
-    if (s->task.mode == ST_TASK_OUTPUT && s->ignition && s->task.state == ST_TASK_RUNNING)
-    {
-        if (s->ignition->state == IGNITION_LOCKOUT)
-            Task_CompleteOutput(&s->task, true);
-        else if (s->ignition->state == IGNITION_FAULT)
-            Task_CompleteOutput(&s->task, false);
-    }
-    if (s->task.mode == ST_TASK_OUTPUT && s->ignition && s->task.state == ST_TASK_STARTING &&
-        s->ignition->state == IGNITION_SAFE)
-        s->task.state = ST_TASK_STOPPED;
+    finish_output_task(s);
     if (!s->have_command || s->last_result != ST2_ACCEPTED)
         return;
     uint8_t result = s->logger->state == ST_FAULT ? ST2_FAILED : ST2_ACCEPTED;
@@ -163,20 +170,25 @@ static size_t send_status(st2_server *s, st2_measurement m, uint32_t now, uint8_
     s->last_status_ms = now;
     return st2_encode(&p, out);
 }
-static void detail_snapshot(st2_server *s, uint64_t now)
+static void detail_snapshot(st2_server *s, st2_measurement measurement, uint64_t now)
 {
+    const StLinkAdcTelemetry *adc = measurement.adc;
     st_logger *l = s->logger;
     uint8_t *p = s->snapshot;
-    st_put32(p, l->config.clock_verified ? l->config.rate_millihz : 0);
+    bool clock_verified = adc ? adc->clock_verified : l->config.clock_verified;
+    uint32_t rate_millihz = adc ? adc->rate_millihz : l->config.rate_millihz;
+    st_put32(p, clock_verified ? rate_millihz : 0);
     st_put32(p + 4, l->last_sequence);
     st_put32(p + 8, l->durable_sequence);
     st_put32(p + 12, atomic_load(&l->ring.dropped));
     st_put32(p + 16, st_logger_error_count(l));
     uint64_t age =
         (!l->have_sample || now < l->last_time_us) ? UINT64_MAX : (now - l->last_time_us) / 1000;
-    st_put16(p + 20, age >= 65535 ? 65535 : (uint16_t)age);
+    uint16_t age_ms = age >= UINT16_MAX ? UINT16_MAX : (uint16_t)age;
+    st_put16(p + 20, adc ? adc->age_ms : age_ms);
     p[22] = (uint8_t)((l->have_sample ? 1u : 0u) | (l->have_durable ? 2u : 0u) |
-                      (l->config.clock_verified ? 4u : 0u) | (l->config.simulated ? 8u : 0u));
+                      (clock_verified ? 4u : 0u) | (l->config.simulated ? 8u : 0u) |
+                      measurement.tf_detail);
 }
 static size_t detail_reply(st2_server *s, uint8_t *out)
 {
@@ -191,6 +203,22 @@ static size_t detail_reply(st2_server *s, uint8_t *out)
                     .count = (uint8_t)(index ? 7 : 16)};
     memcpy(p.data, s->snapshot + index * 16, p.count);
     return st2_encode(&p, out);
+}
+static StTaskResult Link_BeginRecording(StTask *task, StTaskMode mode, uint32_t id,
+                                        bool confirmed_idle)
+{
+    if (!Task_IsRecordingMode(mode))
+        return ST_TASK_INVALID;
+    StTask next = *task;
+    /* A confirmed idle recorder can accept a new capture. Combined and
+     * output tasks still require a confirmed previous task result. */
+    if (mode == ST_TASK_CAPTURE && (!next.mode || next.mode == ST_TASK_CAPTURE) &&
+        next.state == ST_TASK_UNKNOWN && confirmed_idle)
+        next.state = ST_TASK_IDLE;
+    StTaskResult result = Task_Begin(&next, mode, id);
+    if (result == ST_TASK_OK)
+        *task = next;
+    return result;
 }
 static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_measurement m,
                                 uint64_t now, uint8_t out[ST2_MAX])
@@ -242,6 +270,8 @@ static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_
             s->terminal_pending = false;
             s->have_status = false;
             s->status_sequence = 0;
+            s->have_peer_status = false;
+            s->peer_status_sequence = 0;
             s->detail_cached = false;
             s->highest_id = 0;
             s->history_next = 0;
@@ -294,7 +324,7 @@ static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_
             .type = ST2_SENSOR_REPLY, .epoch = s->epoch, .pair_id = s->pair_id, .id = p.id};
         if (!s->calibration.sensor_snapshot ||
             !s->calibration.sensor_snapshot(s->calibration.ctx, view.data))
-            return 0;
+            return send_ack(s, p.id, ack_flags(s, m, ST2_STATE_REJECT), out);
         return st2_encode(&view, out);
     }
     if (p.type == ST2_SENSOR_COMMAND)
@@ -319,7 +349,7 @@ static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_
             s->detail_id = p.id;
             s->detail_section = p.section;
             s->detail_cached = true;
-            detail_snapshot(s, now);
+            detail_snapshot(s, m, now);
         }
         s->detail_next = 0;
         return detail_reply(s, out);
@@ -385,9 +415,11 @@ static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_
         if (p.type == ST2_START)
         {
             StTaskMode mode = p.mode ? (StTaskMode)p.mode : ST_TASK_CAPTURE;
-            if (!IgnitionServer_IsBusy(s->ignition) && Task_IsRecordingMode(mode) &&
+            bool confirmed_idle = s->logger->state == ST_IDLE && !s->logger->inflight &&
+                                  m.tf == ST2_TF_READY;
+            if (!IgnitionServer_IsBusy(s->ignition) &&
                 (!s->calibration.locked || !s->calibration.locked(s->calibration.ctx)) &&
-                Task_Begin(&s->task, mode, p.id) == ST_TASK_OK)
+                Link_BeginRecording(&s->task, mode, p.id, confirmed_idle) == ST_TASK_OK)
             {
                 if (s->calibration.begin_start)
                     s->calibration.begin_start(s->calibration.ctx);
@@ -420,6 +452,9 @@ static size_t receive_operation(st2_server *s, const uint8_t *in, size_t n, st2_
                 s->calibration.reset(s->calibration.ctx);
             if (s->ignition && s->ignition->output_bound)
             {
+                /* Pending means FIRE was accepted and the pin is still low. Do not start it. */
+                if (s->ignition->pulse_pending)
+                    s->ignition->state = IGNITION_SAFE;
                 (void)s->ignition->output.stop(s->ignition->output.ctx);
                 IgnitionServer_Service(s->ignition);
                 s->ignition->arm_id = 0;
@@ -539,7 +574,10 @@ size_t st2_server_receive(st2_server *s, const uint8_t *in, size_t n, st2_measur
         {
             if (request.data[0] == IGNITION_ARM && request.data[1] == 1 &&
                 reply.data[1] == IGNITION_ARM_GRANTED)
+            {
                 s->task = (StTask){ST_TASK_OUTPUT, ST_TASK_STARTING, request.id, 0};
+                s->output_started = false;
+            }
             if (request.data[0] == IGNITION_FIRE && request.data[1] == 1 &&
                 reply.data[1] == IGNITION_FIRE_ACCEPTED)
             {
@@ -547,8 +585,12 @@ size_t st2_server_receive(st2_server *s, const uint8_t *in, size_t n, st2_measur
                 s->output_started = true;
             }
             if (request.data[0] == IGNITION_DISARM && s->task.mode == ST_TASK_OUTPUT &&
-                reply.data[1] == IGNITION_DISARMED && s->task.state != ST_TASK_COMPLETED)
-                s->task.state = ST_TASK_STOPPED;
+                reply.data[1] == IGNITION_DISARMED)
+            {
+                finish_output_task(s);
+                if (s->task.state != ST_TASK_COMPLETED && s->task.state != ST_TASK_FAILED)
+                    s->task.state = ST_TASK_STOPPED;
+            }
         }
     }
     return size;
@@ -602,16 +644,20 @@ bool st2_client_connect(st2_client *c, uint32_t now)
     uint64_t counter = c->counter;
     if (!st2_timing_valid(c->timing) || c->pending)
         return false;
-    if (c->pending)
-        c->transaction = ST_TX_REBOOT;
     c->counter = counter;
     /* Keep task and unresolved STOP intent across a transport reconnect. */
     c->link = ST2_LINK_HELLO;
     c->have_status = false;
+    c->transaction = ST_TX_NONE;
+    c->flags = 0;
+    c->errors = 0;
+    c->mv = UINT16_MAX;
     c->cal_have_view = false;
     c->cal_seen = 0;
-    c->details.complete = false;
+    memset(c->cal_view, 0, sizeof c->cal_view);
+    c->details = (st2_details){0};
     c->sensor_have_view = false;
+    memset(c->sensor_view, 0, sizeof c->sensor_view);
     c->pending = false;
     c->request = (st2_packet){
         .type = ST2_HELLO, .counter = counter, .epoch = c->epoch, .pair_id = c->pair_id};
@@ -702,6 +748,7 @@ bool st2_client_receive(st2_client *c, const uint8_t *in, size_t n, uint32_t now
             c->task.state = ST_TASK_FAILED;
         if (first)
         {
+            c->link_generation++;
             if (!c->next_command)
                 c->next_command = 1;
             c->waiting_tx_done = false;
@@ -870,8 +917,9 @@ bool st2_client_command(st2_client *c, uint8_t type, uint32_t now)
     if (type == ST2_START)
     {
         StTaskMode mode = c->task.mode ? c->task.mode : ST_TASK_CAPTURE;
-        if (!Task_IsRecordingMode(mode) ||
-            Task_Begin(&c->task, mode, c->next_command) != ST_TASK_OK)
+        bool confirmed_idle = ((c->flags >> 3) & 3u) == ST2_TF_READY &&
+                              (!c->remote_mode || c->remote_mode == ST_TASK_CAPTURE);
+        if (Link_BeginRecording(&c->task, mode, c->next_command, confirmed_idle) != ST_TASK_OK)
             return false;
         c->output_started = false;
     }
@@ -983,14 +1031,26 @@ bool st2_client_tx_due(st2_client *c, uint32_t now, uint8_t out[ST2_MAX], size_t
             c->link = ST2_LINK_DOWN;
         return false;
     }
-    if (c->waiting_tx_done || c->attempts >= c->timing.attempts)
+    if (c->waiting_tx_done)
         return false;
     uint32_t reply_window = c->timing.ack_rto_ms;
     if (c->request.type == ST2_CAL_COMMAND || c->request.type == ST2_CAL_QUERY)
         reply_window +=
             3u * c->timing.max_airtime_ms; /* four fragments get one complete reply window */
+    if (c->request.type == ST2_DETAILS_QUERY)
+        reply_window += c->timing.max_airtime_ms;
     if (c->have_sent && (uint32_t)(now - c->last_send_ms) < reply_window + c->retry_jitter_ms)
         return false;
+    if (c->attempts >= c->timing.attempts)
+    {
+        if (c->pending &&
+            (c->request.type == ST2_DETAILS_QUERY || c->request.type == ST2_SENSOR_QUERY))
+        {
+            c->pending = false;
+            c->transaction = ST_TX_TIMEOUT;
+        }
+        return false;
+    }
     *n = st2_encode(&c->request, out);
     return *n != 0;
 }

@@ -5,6 +5,8 @@ enum
 {
     ST_CAL_PROFILE_BYTES = 256,
     ST_CAL_G0_UM_S2 = 9806650,
+    ST_CAL_GRAVITY_MIN_UM_S2 = 9000000,
+    ST_CAL_GRAVITY_MAX_UM_S2 = 11000000,
     ST_CAL_MIN_SAMPLES = 16,
     ST_CAL_MAX_SAMPLES = 8192
 };
@@ -22,19 +24,33 @@ typedef struct
     uint64_t milli_units;
     uint32_t gravity_um_s2;
 } st_cal_reference;
+typedef enum
+{
+    ST_RANGE_N, ST_RANGE_KN, ST_RANGE_KGF, ST_RANGE_GF
+} StRangeUnit;
+typedef struct
+{
+    uint32_t range_milli;
+    int16_t sensitivity_uv_v; /* Signed microvolts per volt at full load. */
+    StRangeUnit unit;
+    bool nominal, auto_zero;
+} StScaleConfig;
+bool Scale_IsConfigValid(StScaleConfig config);
+int64_t Scale_GetNominalSlope(StScaleConfig config);
 typedef struct
 {
     uint32_t profile_id, sensor_id, config_id, adc_clock_hz, osr, rate_millihz;
     uint32_t excitation_nominal_uv, filter_id;
     uint64_t rated_force_nn;
     uint8_t gain0, gain1, wire_count, power_mode;
-    bool verified, simulated;
+    bool verified, simulated, card_managed;
     /* Zero denotes the historical ADS131M02 profile. Never matches ADS1220. */
     uint16_t adc_model;
     uint32_t reference_uv;
     uint8_t input_mux;
     bool pga_bypass;
 } st_cal_binding;
+bool Scale_MatchesLogger(st_cal_binding binding, const st_log_config *config);
 typedef struct
 {
     uint32_t samples, max_span_counts, min_delta_counts, settle_us, timeout_us, zero_max_age_us;
@@ -88,7 +104,10 @@ typedef enum
     ST_CAL_STORAGE_ERROR,
     ST_CAL_ZERO_EXPIRED,
     ST_CAL_COEFFICIENT,
-    ST_CAL_LINK
+    ST_CAL_LINK,
+    ST_CAL_CONFIG_FILE_MISSING,
+    ST_CAL_TF_MOUNT_FAILED,
+    ST_CAL_TF_ABSENT
 } st_cal_error;
 typedef struct
 {

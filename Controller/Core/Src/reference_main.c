@@ -265,6 +265,13 @@ static void status(void *ctx)
                    (unsigned long)short_presses, (unsigned long)long_presses,
                    (unsigned long)client.details.id, client.details.complete ? 1u : 0u);
     emit(NULL, s);
+    if (ignition.have_reply)
+    {
+        (void)snprintf(s, sizeof s, "IGN REMOTE STATE %u REASON %u AGE_MS %lu\r\n",
+                       (unsigned)ignition.state, (unsigned)ignition.reason,
+                       (unsigned long)(uint32_t)(HAL_GetTick() - ignition.received_ms));
+        emit(NULL, s);
+    }
 }
 static bool Controller_HandleConsoleCommand(void *ctx, const char *line)
 {
@@ -279,7 +286,9 @@ static bool Controller_HandleConsoleCommand(void *ctx, const char *line)
     if (!strcmp(line, "CAPTURE START"))
     {
         bool queued = false;
-        if (!Task_IsActive(&client.task) && client.task.state != ST_TASK_UNKNOWN && !ignition.pending)
+        if (!ignition.pending &&
+            (client.task.state != ST_TASK_UNKNOWN || !client.task.mode ||
+             client.task.mode == ST_TASK_CAPTURE))
         {
             StTaskMode previous_mode = client.task.mode;
             client.task.mode = ST_TASK_CAPTURE;
@@ -412,6 +421,7 @@ static void event(st_ui_event e, uint32_t ms)
         radio_init();
     if (connect && !paired)
     {
+        ui.notice_item = ui.selection;
         ui.notice = ST_UI_NOTICE_CONNECT;
         return;
     }

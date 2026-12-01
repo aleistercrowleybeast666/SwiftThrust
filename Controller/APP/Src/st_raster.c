@@ -26,6 +26,7 @@ static const struct
               {'>', {0x41, 0x22, 0x14, 0x08, 0x00}}, {'-', {0x08, 0x08, 0x08, 0x08, 0x08}},
               {'.', {0x00, 0x00, 0x60, 0x60, 0x00}}, {'/', {0x40, 0x30, 0x08, 0x06, 0x01}},
               {'g', {0x18, 0xa4, 0xa4, 0xa4, 0x7c}}, {'k', {0x7f, 0x10, 0x28, 0x44, 0x00}},
+              {'f', {0x08, 0x7e, 0x09, 0x01, 0x02}},
               {'m', {0x7c, 0x04, 0x18, 0x04, 0x78}}, {'s', {0x48, 0x54, 0x54, 0x54, 0x20}},
               {'z', {0x44, 0x64, 0x54, 0x4c, 0x44}},
               {'c', {0x38, 0x44, 0x44, 0x44, 0x28}}, {'o', {0x38, 0x44, 0x44, 0x44, 0x38}},
@@ -33,9 +34,7 @@ static const struct
               {'t', {0x04, 0x3f, 0x44, 0x40, 0x20}}, {'=', {0x14, 0x14, 0x14, 0x14, 0x14}},
               {':', {0x00, 0x00, 0x24, 0x00, 0x00}}, {'?', {0x02, 0x01, 0x51, 0x09, 0x06}},
               {' ', {0x00, 0x00, 0x00, 0x00, 0x00}}};
-#if ST_UI_CHINESE
 #include "st_font_subset.inc"
-#endif
 static bool Ui_ReadCodepoint(const char **cursor, uint32_t *value)
 {
     const unsigned char *s = (const unsigned char *)*cursor;
@@ -84,12 +83,10 @@ static const uint8_t *Ui_FindGlyph(uint32_t code, unsigned *width)
                 return glyphs[i].columns;
         return NULL;
     }
-#if ST_UI_CHINESE
     *width = 12;
     for (unsigned i = 0; i < sizeof cjk_glyphs / sizeof cjk_glyphs[0]; i++)
         if (cjk_glyphs[i].code == code)
             return cjk_glyphs[i].columns;
-#endif
     return NULL;
 }
 UiTextResult Ui_ValidateText(const char *text, unsigned *pixels)
@@ -144,7 +141,8 @@ static void Ui_DrawText(uint8_t frame[1024], const char *text, unsigned x, unsig
             break;
         bool ascii = code < 128;
         for (unsigned column = 0; column < (ascii ? 5u : 12u); column++)
-            for (unsigned row = 0; row < (ascii ? 12u : 14u); row++)
+            /* ASCII bit 7 is the descender, drawn in the last two rows of the cell. */
+            for (unsigned row = 0; row < 14u; row++)
             {
                 bool on = ascii ? ((glyph[column] >> (row * 7u / 12u)) & 1u) != 0
                                 : (((unsigned)glyph[column * 2u] |
@@ -204,7 +202,7 @@ static void Ui_DrawTiles(const st_ui_model *model, uint8_t frame[1024], unsigned
         unsigned y = top + item / 2u * pitch;
         unsigned text_x = x + 2u;
         unsigned width;
-        if (Ui_ValidateText(model->rows[item], &width) == UI_TEXT_OK && width <= UI_TILE_WIDTH - 4u)
+        if (Ui_ValidateText(model->rows[item], &width) == UI_TEXT_OK && width <= UI_TILE_WIDTH - 2u)
             text_x = x + (UI_TILE_WIDTH - width) / 2u;
         unsigned text_y = y + (height - ST_OLED_ROW_HEIGHT) / 2u;
         Ui_DrawText(frame, model->rows[item], text_x, text_y, x + UI_TILE_WIDTH - 1u);

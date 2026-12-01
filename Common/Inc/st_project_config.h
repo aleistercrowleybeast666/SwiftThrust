@@ -96,6 +96,10 @@
 #define ST_OUTPUT_SAFETY_REVIEWED 1
 #define ST_OUTPUT_REAL_DURATION_MS 1000u
 #define ST_OUTPUT_PROFILE_ID 1u
+/* Last millisecond of an ARM lease stays reserved for the timer write. */
+#define ST_OUTPUT_START_GUARD_MS 1u
+/* Combined mode with auto-zero waits one current zero window, then this margin. */
+#define ST_OUTPUT_AUTO_ZERO_MARGIN_MS 80u
 _Static_assert(ST_PROJECT_PAIR_ID != 0, "Pair ID must be configured");
 _Static_assert(ST_PROTOCOL_VERSION == 8u && ST_PROTOCOL_HEADER_BYTES == 16u &&
                    ST_PROTOCOL_MAX_BYTES == 64u,
@@ -113,4 +117,7 @@ _Static_assert(!ST_OUTPUT_HARDWARE_ENABLED ||
                    (ST_OUTPUT_SAFETY_REVIEWED && ST_OUTPUT_REAL_DURATION_MS > 0 &&
                     ST_OUTPUT_REAL_DURATION_MS <= 60000u),
                "real output requires reviewed duration");
+_Static_assert(ST_OUTPUT_START_GUARD_MS == 1u, "start guard matches the timer check");
+_Static_assert(ST_OUTPUT_AUTO_ZERO_MARGIN_MS >= 50u && ST_OUTPUT_AUTO_ZERO_MARGIN_MS <= 100u,
+               "auto-zero pulse margin");
 #endif

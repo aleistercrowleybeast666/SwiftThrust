@@ -352,7 +352,7 @@ static void ui_workflow(const char *images)
     frame(out, &ui, &client);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_REFERENCE && cal.draft.unit == ST_CAL_KILOGRAMS &&
-      cal.draft.milli_units == 1000 && cal.selection == 1);
+      cal.draft.milli_units == 1000 && cal.selection == 0);
     C(!service.workflow.have_reference);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_PRESETS && cal.selection == 7);
@@ -392,7 +392,7 @@ static void ui_workflow(const char *images)
     }
     rotate(&ui, &client, 1);
     press(&ui, &client);
-    C(cal.page == ST_CAL_UI_REFERENCE && cal.selection == 1);
+    C(cal.page == ST_CAL_UI_REFERENCE && cal.selection == 0);
     st_cal_ui_render(&cal, &panel);
     C(strstr(panel.rows[1], "1.234 kg") && strstr(panel.rows[3], "9.80665"));
     frame(out, &ui, &client);
@@ -408,11 +408,44 @@ static void ui_workflow(const char *images)
                 bits |= pixels[3u * 128u + cell * 6u + i];
             C(bits != 0);
         }
+        /* "1.234 kg" ends with g in cell 7. Its tail uses source bit 7. */
+        C((pixels[3u * 128u + 7u * 6u + 2u] & 0xc0u) == 0xc0u);
     }
+    C(panel.inverse_row == 0);
+    rotate(&ui, &client, 1);
+    st_cal_ui_render(&cal, &panel);
+    C(panel.inverse_row == 2 && !strcmp(panel.rows[2], Ui_Text("使用此参考值", "USE REFERENCE")));
+    rotate(&ui, &client, 1);
+    st_cal_ui_render(&cal, &panel);
+    C(panel.inverse_row == 3 && strstr(panel.rows[3], "g="));
+    rotate(&ui, &client, 1);
+    st_cal_ui_render(&cal, &panel);
+    C(panel.inverse_row == 0);
     rotate(&ui, &client, -1);
     press(&ui, &client);
+    C(cal.page == ST_CAL_UI_GRAVITY && cal.gravity_value == ST_CAL_G0_UM_S2);
+    rotate(&ui, &client, -2); /* Change 09 to 08 and check the lower limit. */
+    press(&ui, &client);
+    rotate(&ui, &client, -1);
+    press(&ui, &client);
+    rotate(&ui, &client, 7);
+    press(&ui, &client);
+    st_cal_ui_render(&cal, &panel);
+    C(cal.local_error == ST_CAL_REFERENCE && strstr(panel.rows[3], "11 m/s2"));
+    rotate(&ui, &client, 1);
+    press(&ui, &client);
+    C(cal.page == ST_CAL_UI_REFERENCE && cal.draft.gravity_um_s2 == ST_CAL_G0_UM_S2);
+    press(&ui, &client); /* Reopen the gravity editor. */
+    press(&ui, &client); /* Hundredths digit. */
+    rotate(&ui, &client, 1);
+    press(&ui, &client);
+    rotate(&ui, &client, 5);
+    press(&ui, &client);
+    C(cal.page == ST_CAL_UI_REFERENCE && cal.draft.gravity_um_s2 == 9816650 &&
+      cal.draft.milli_units == 1234 && cal.selection == 1);
+    press(&ui, &client);
     C(cal.page == ST_CAL_UI_LOAD && cal.selection == 1);
-    C(service.workflow.candidate.reference_force_nn == INT64_C(12101406100));
+    C(service.workflow.candidate.reference_force_nn == INT64_C(12113746100));
     rotate(&ui, &client, -1);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_WAIT_LOAD);
@@ -427,6 +460,12 @@ static void ui_workflow(const char *images)
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_RESULT && active.revision == 2 && ctx.calls == 1 &&
       cal.view.state == ST_CAL_COMMITTED);
+    uint8_t bytes[ST_CAL_PROFILE_BYTES];
+    st_cal_profile restored;
+    C(st_cal_profile_encode(&active, bytes) == sizeof bytes &&
+      st_cal_profile_decode(&restored, bytes, sizeof bytes) &&
+      restored.reference.gravity_um_s2 == 9816650 &&
+      restored.reference_force_nn == INT64_C(12113746100));
     press(&ui, &client);
     C(ui.page == ST_UI_SETTINGS && ui.selection == 0 && !client.pending);
     G("cal encoder-only preset/custom workflow / safe-default confirmations / full value and unit "
@@ -480,10 +519,12 @@ static void editor_boundaries(void)
     rotate(&ui, &client, 1);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_REFERENCE);
-    rotate(&ui, &client, -1);
+    rotate(&ui, &client, 1);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_REFERENCE && cal.view.error == ST_CAL_REFERENCE);
-    rotate(&ui, &client, 1);
+    st_cal_ui_render(&cal, &panel);
+    C(strstr(panel.rows[3], "g="));
+    rotate(&ui, &client, -1);
     press(&ui, &client);
     C(cal.page == ST_CAL_UI_EDITOR && cal.selection == 10);
     press(&ui, &client);
@@ -508,6 +549,22 @@ static void editor_boundaries(void)
     press(&ui, &client);
     C(cal.view.error == ST_CAL_BUSY || cal.local_error == ST_CAL_BUSY);
     C(!memcmp(&active, &old, sizeof(old)));
+    ctx.idle = true;
+    service.workflow.state = ST_CAL_FAILED;
+    service.workflow.error = ST_CAL_SPAN;
+    service.workflow.candidate.zero_raw = -82;
+    service.workflow.candidate.loaded_raw = 5;
+    cal.page = ST_CAL_UI_WAIT_LOAD;
+    st_cal_ui_render(&cal, &panel);
+    C(cal.page == ST_CAL_UI_RESULT &&
+      !strcmp(panel.rows[1], Ui_Text("加载变化过小", "LOAD CHANGE TOO SMALL")) &&
+      strstr(panel.rows[2], "-82") && strstr(panel.rows[3], " 5") && ctx.calls == 0);
+    unsigned width;
+    for (unsigned row = 0; row < ST_OLED_ROWS; row++)
+        C(Ui_ValidateText(panel.rows[row], &width) == UI_TEXT_OK);
+    service.workflow.error = ST_CAL_TIMEOUT;
+    st_cal_ui_render(&cal, &panel);
+    C(!strcmp(panel.rows[2], Ui_Text("采样超时", "SAMPLE TIMEOUT")) && !panel.rows[3][0]);
     G("cal editor0..9 wrap and fixed decimal / nine-digit upper bound / zero and over-range "
       "refusal / unit switch explicitly clears draft / visible return paths / busy gate and cancel "
       "retain old profile");

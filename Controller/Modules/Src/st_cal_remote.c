@@ -37,6 +37,24 @@ static bool request(void *ctx, st_cal_action action, const st_cal_reference *ref
         r->awaiting_result = true;
     return ok;
 }
+static StScaleRequestResult Scale_RequestConfig(void *ctx, const StScaleConfig *config)
+{
+    st_cal_remote *r = ctx;
+    uint8_t data[14] = {config ? ST_SCALE_WRITE : ST_SCALE_READ};
+    if (config)
+    {
+        if (!Scale_IsConfigValid(*config))
+            return ST_SCALE_REQUEST_REJECTED;
+        data[1] = config->nominal ? 1 : 0;
+        data[2] = (uint8_t)config->unit;
+        st_put32(data + 3, config->range_milli);
+        st_put16(data + 7, (uint16_t)config->sensitivity_uv_v);
+    }
+    if (!r->link || !r->now_ms || !st2_client_cal_command(r->link, data, r->now_ms(r->ctx)))
+        return ST_SCALE_REQUEST_REJECTED;
+    r->awaiting_result = true;
+    return ST_SCALE_REQUEST_OK;
+}
 static bool snapshot(void *ctx, st_cal_view *v)
 {
     st_cal_remote *r = ctx;
@@ -79,5 +97,5 @@ static bool snapshot(void *ctx, st_cal_view *v)
 }
 st_cal_control_port st_cal_remote_port(st_cal_remote *r)
 {
-    return (st_cal_control_port){r, request, snapshot};
+    return (st_cal_control_port){r, request, snapshot, Scale_RequestConfig};
 }

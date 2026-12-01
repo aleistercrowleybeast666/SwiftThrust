@@ -1,4 +1,5 @@
 #include "st_link2.h"
+#include "st_cal_service.h"
 #include <string.h>
 /* R8: marker/version/kind/code, PairID, SessionID, TransactionID (STATUS: seq).
  * All operations use this codec. No R7 frame is embedded or accepted. */
@@ -126,8 +127,6 @@ static bool Frame_GetShape(const st2_packet *p, uint8_t *kind, uint8_t *code, si
         return false;
     if (p->type == ST2_ACK && ((p->flags & 7u) > ST2_FAILED || ((p->flags >> 3) & 7u) > ST_FAULT))
         return false;
-    if (p->type == ST2_CAL_COMMAND && p->data[0] > 6)
-        return false;
     if ((p->type == ST2_ACK || p->type == ST2_STATUS) &&
         (p->task_state > ST_TASK_UNKNOWN || p->mode > ST_TASK_OUTPUT))
         return false;
@@ -135,10 +134,24 @@ static bool Frame_GetShape(const st2_packet *p, uint8_t *kind, uint8_t *code, si
         return false;
     if (p->type == ST2_HELLO_REPLY && p->flags > 2)
         return false;
-    if (p->type == ST2_CAL_COMMAND && p->data[0] != 2)
-        for (unsigned i = 1; i < 14; i++)
+    if (p->type == ST2_CAL_COMMAND)
+    {
+        uint8_t action = p->data[0];
+        unsigned payload_end = 1;
+        if (action == ST_SCALE_WRITE)
+        {
+            if (p->data[1] > 1 || p->data[2] > ST_RANGE_GF)
+                return false;
+            payload_end = 9;
+        }
+        else if (action == ST_CAL_ACTION_REFERENCE)
+            payload_end = 14;
+        else if (action > ST_CAL_ACTION_REFERENCE_CLEAR && action != ST_SCALE_READ)
+            return false;
+        for (unsigned i = payload_end; i < 14; ++i)
             if (p->data[i])
                 return false;
+    }
     if (p->type == ST2_CAL_REPLY && (p->fragment < 0x30 || p->fragment > 0x33))
         return false;
     return true;

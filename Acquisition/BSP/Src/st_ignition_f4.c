@@ -7,6 +7,7 @@
 #define IGNITION_PIN GPIO_PIN_0
 #define IGNITION_TIMER_HZ 1000000u
 #define IGNITION_TIMER_COUNTS (IGNITION_PULSE_MS * 1000u)
+#define IGNITION_START_GUARD_MS ST_OUTPUT_START_GUARD_MS
 static volatile bool pulse_ready, pulse_fault;
 
 void IgnitionPulse_FaultIsr(void)
@@ -22,11 +23,8 @@ void IgnitionPulse_FaultIsr(void)
     IGNITION_TIMER->CR1 = TIM_CR1_OPM;
 }
 
-IgnitionOutputResult IgnitionPulse_Stop(void *ctx)
+static IgnitionOutputResult IgnitionPulse_ResetTimer(void)
 {
-    (void)ctx;
-    if (!pulse_ready || pulse_fault)
-        return IGNITION_OUTPUT_INVALID;
     /* Force low before resetting CNT; PWM1 would return HIGH at an OPM update. */
     IGNITION_TIMER->CCMR1 = TIM_OCMODE_FORCED_INACTIVE;
     IGNITION_TIMER->CR1 = TIM_CR1_OPM;
@@ -35,15 +33,21 @@ IgnitionOutputResult IgnitionPulse_Stop(void *ctx)
     IGNITION_TIMER->SR = 0;
     return (IGNITION_TIMER->CR1 & TIM_CR1_CEN) ? IGNITION_OUTPUT_FAULT : IGNITION_OUTPUT_OK;
 }
+IgnitionOutputResult IgnitionPulse_Stop(void *ctx)
+{
+    (void)ctx;
+    if (!pulse_ready || pulse_fault)
+        return IGNITION_OUTPUT_INVALID;
+    return IgnitionPulse_ResetTimer();
+}
 bool IgnitionPulse_IsRunning(void *ctx)
 {
     (void)ctx;
     return pulse_ready && !pulse_fault && (IGNITION_TIMER->CR1 & TIM_CR1_CEN) != 0;
 }
-IgnitionOutputResult IgnitionPulse_Start(void *ctx)
+IgnitionOutputResult IgnitionPulse_Start(void *ctx, IgnitionOutputClock now_ms, uint32_t deadline_ms)
 {
-    (void)ctx;
-    if (!ST_OUTPUT_HARDWARE_ENABLED || !ST_OUTPUT_SAFETY_REVIEWED)
+    if (!ST_OUTPUT_HARDWARE_ENABLED || !ST_OUTPUT_SAFETY_REVIEWED || !now_ms)
         return IGNITION_OUTPUT_INVALID;
     if (!pulse_ready || pulse_fault)
         return IGNITION_OUTPUT_INVALID;
@@ -56,11 +60,31 @@ IgnitionOutputResult IgnitionPulse_Start(void *ctx)
     IGNITION_TIMER->CCR1 = 1;
     IGNITION_TIMER->EGR = TIM_EGR_UG;
     IGNITION_TIMER->SR = 0;
-    /* PWM2: low at CNT=0, high from CNT=1 through ARR, low after update.
-     * OPM clears CEN on that update. No foreground/IRQ is needed to end it. */
-    IGNITION_TIMER->CCMR1 = TIM_OCMODE_PWM2;
-    IGNITION_TIMER->CR1 = TIM_CR1_OPM | TIM_CR1_CEN;
-    return IGNITION_OUTPUT_OK;
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    /* The clock is rounded down to milliseconds. Reserve its last tick for
+     * the timer writes and keep maskable IRQs out of the check-to-enable gap. */
+    int32_t remaining_ms = (int32_t)(deadline_ms - now_ms(ctx));
+    IgnitionOutputResult result = IGNITION_OUTPUT_OK;
+    if (pulse_fault)
+        result = IGNITION_OUTPUT_FAULT;
+    else if (remaining_ms <= (int32_t)IGNITION_START_GUARD_MS)
+        result = IGNITION_OUTPUT_EXPIRED;
+    else
+    {
+        /* PWM2 stays low at CNT=0. The OPM update ends the pulse in hardware. */
+        IGNITION_TIMER->CCMR1 = TIM_OCMODE_PWM2;
+        IGNITION_TIMER->CR1 = TIM_CR1_OPM | TIM_CR1_CEN;
+        __DSB();
+        if (pulse_fault)
+        {
+            /* An NMI just before CEN may leave a resumed write to the disconnected timer. */
+            IgnitionPulse_FaultIsr();
+            result = IGNITION_OUTPUT_FAULT;
+        }
+    }
+    __set_PRIMASK(mask);
+    return result;
 }
 IgnitionOutputResult IgnitionPulse_Init(void)
 {
@@ -83,17 +107,30 @@ IgnitionOutputResult IgnitionPulse_Init(void)
     uint32_t timer_hz = HAL_RCC_GetPCLK1Freq();
     if (clocks.APB1CLKDivider != RCC_HCLK_DIV1)
         timer_hz *= 2;
+    if (pulse_fault)
+        return IGNITION_OUTPUT_FAULT;
     if (!timer_hz || timer_hz % IGNITION_TIMER_HZ)
         return IGNITION_OUTPUT_INVALID;
     IGNITION_TIMER->PSC = timer_hz / IGNITION_TIMER_HZ - 1u;
     IGNITION_TIMER->ARR = IGNITION_TIMER_COUNTS;
     IGNITION_TIMER->CCR1 = 1;
+    if (IgnitionPulse_ResetTimer() != IGNITION_OUTPUT_OK || pulse_fault)
+    {
+        IgnitionPulse_FaultIsr();
+        return IGNITION_OUTPUT_FAULT;
+    }
     IGNITION_TIMER->CCER = TIM_CCER_CC1E;
-    pulse_ready = true;
-    (void)IgnitionPulse_Stop(NULL);
     gpio.Mode = GPIO_MODE_AF_PP;
     gpio.Alternate = GPIO_AF1_TIM2;
     HAL_GPIO_Init(IGNITION_PORT, &gpio);
+    pulse_ready = true;
+    __DSB();
+    if (pulse_fault)
+    {
+        /* HAL_GPIO_Init may have resumed its alternate-function write after the NMI. */
+        IgnitionPulse_FaultIsr();
+        return IGNITION_OUTPUT_FAULT;
+    }
     return IGNITION_OUTPUT_OK;
 }
 #endif

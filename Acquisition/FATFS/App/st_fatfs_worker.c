@@ -17,20 +17,20 @@ enum
     FATFS_STLOG_RAW_OFFSET = 12,
     FATFS_STLOG_FLAGS_OFFSET = 22,
     FATFS_BINARY_LAST_INDEX = 9999999,
-    FATFS_TRF_LAST_INDEX = 999999,
-    FATFS_TRF_LINE_BYTES = 32,
+    FATFS_CSV_LAST_INDEX = 999999,
     FATFS_US_PER_SECOND = 1000000
 };
+static const char csv_header[] = "Time (s),Force (N)\r\n";
 void st_fatfs_init(st_fatfs_worker *w, bool verified)
 {
     memset(w, 0, sizeof(*w));
     atomic_init(&w->state, FILE_FREE);
     w->verified = verified;
 }
-void FatFsWorker_InitTrf(st_fatfs_worker *w, bool verified)
+void FatFsWorker_InitCsv(st_fatfs_worker *w, bool verified)
 {
     st_fatfs_init(w, verified);
-    w->trf_enabled = true;
+    w->csv_enabled = true;
 }
 static st_async_result submit(void *ctx, st_file_op op, const uint8_t *p, size_t n)
 {
@@ -65,25 +65,52 @@ st_file_port st_fatfs_port(st_fatfs_worker *w)
 static void FatFsWorker_LogName(const st_fatfs_worker *w, uint32_t index,
                                char name[FATFS_LOG_NAME_BYTES])
 {
-    (void)snprintf(name, FATFS_LOG_NAME_BYTES, w->trf_enabled ? "DATA_%06lu.TXT" : "S%07lu.BIN",
+    (void)snprintf(name, FATFS_LOG_NAME_BYTES, w->csv_enabled ? "DATA_%06lu.CSV" : "S%07lu.BIN",
                    (unsigned long)index);
 }
-static int FatFsWorker_FormatTrfLine(char *line, size_t capacity, uint64_t elapsed_us, int32_t raw)
+static int FatFsWorker_FormatCsvLine(char *line, size_t capacity, uint64_t elapsed_us, int32_t raw,
+                                    const FatFsCsvState *state)
 {
     uint64_t seconds = elapsed_us / FATFS_US_PER_SECOND;
     if (seconds > UINT32_MAX)
         return -1;
-    return snprintf(line, capacity, "%lu.%06lu,%ld\r\n", (unsigned long)seconds,
-                    (unsigned long)(elapsed_us % FATFS_US_PER_SECOND), (long)raw);
+    int64_t delta = (int64_t)raw - state->zero_raw;
+    uint64_t counts = (uint64_t)(delta < 0 ? -delta : delta);
+    uint64_t slope = state->slope_nn < 0 ? 0u - (uint64_t)state->slope_nn : (uint64_t)state->slope_nn;
+    /* Split at one newton before multiplying. A 24-bit delta times an int64 slope
+     * may overflow in nN even when the result in whole newtons fits. */
+    const unsigned long billion = 1000000000ul;
+    uint64_t fraction = counts * (slope % billion) + 500u; /* round to micro-newtons */
+    uint64_t whole = counts * (slope / billion) + fraction / billion;
+    unsigned long micro = (unsigned long)(fraction % billion / 1000u);
+    const char *sign = (whole || micro) && ((delta < 0) != (state->slope_nn < 0)) ? "-" : "";
+    char high[12] = "";
+    if (whole >= billion)
+        (void)snprintf(high, sizeof high, "%lu", (unsigned long)(whole / billion));
+    return snprintf(line, capacity, "%lu.%06lu,%s%s%0*lu.%06lu\r\n", (unsigned long)seconds,
+                    (unsigned long)(elapsed_us % FATFS_US_PER_SECOND), sign, high, high[0] ? 9 : 1,
+                    (unsigned long)(whole % billion), micro);
 }
-static FRESULT FatFsWorker_WriteTrf(st_fatfs_worker *w)
+static FRESULT FatFsWorker_WriteCsv(st_fatfs_worker *w)
 {
-    FatFsTrfState next = w->trf;
+    FatFsCsvState next = w->csv;
     if (!next.header_seen)
     {
-        if (w->length != FATFS_STLOG_HEADER_BYTES || memcmp(w->data, "STLOG001", 8))
+        if (w->length != FATFS_STLOG_HEADER_BYTES || memcmp(w->data, "STLOG001", 8) ||
+            !(w->data[59] & 1u) || !st_get64(w->data + 40) ||
+            st_get32(w->data + 508) != st_crc32(w->data, 508))
             return FR_INVALID_PARAMETER;
-        w->trf.header_seen = true;
+        int32_t zero_raw = (int32_t)st_get32(w->data + 36);
+        if (zero_raw < -8388608 || zero_raw > 8388607)
+            return FR_INVALID_PARAMETER;
+        UINT count;
+        FRESULT result = f_write(&w->file, csv_header, sizeof csv_header - 1, &count);
+        if (result != FR_OK || count != sizeof csv_header - 1)
+            return result == FR_OK ? FR_DISK_ERR : result;
+        w->csv.zero_raw = zero_raw;
+        w->csv.slope_nn = (int64_t)st_get64(w->data + 40);
+        w->csv.bytes = f_tell(&w->file);
+        w->csv.header_seen = true;
         w->completed = w->length;
         return FR_OK;
     }
@@ -116,9 +143,9 @@ static FRESULT FatFsWorker_WriteTrf(st_fatfs_worker *w)
             next.first_us = time_us;
             next.first_raw = raw;
         }
-        size_t capacity = sizeof w->trf_buffer - used;
-        int count = FatFsWorker_FormatTrfLine(w->trf_buffer + used, capacity,
-                                             time_us - next.first_us, raw);
+        size_t capacity = sizeof w->csv_buffer - used;
+        int count = FatFsWorker_FormatCsvLine(w->csv_buffer + used, capacity,
+                                             time_us - next.first_us, raw, &next);
         if (count < 0 || (size_t)count >= capacity)
             return FR_INVALID_PARAMETER;
         used += (size_t)count;
@@ -129,14 +156,14 @@ static FRESULT FatFsWorker_WriteTrf(st_fatfs_worker *w)
     if (used)
     {
         UINT written = 0;
-        FRESULT result = f_write(&w->file, w->trf_buffer, (UINT)used, &written);
+        FRESULT result = f_write(&w->file, w->csv_buffer, (UINT)used, &written);
         if (result != FR_OK)
             return result;
         if (written != used)
             return FR_DISK_ERR;
     }
     next.bytes = f_tell(&w->file);
-    w->trf = next;
+    w->csv = next;
     w->completed = w->length;
     return FR_OK;
 }
@@ -146,7 +173,7 @@ void st_fatfs_worker_step(st_fatfs_worker *w)
         return;
     atomic_store_explicit(&w->state, FILE_RUNNING, memory_order_release);
     FRESULT result = FR_INVALID_OBJECT;
-    uint32_t last_index = w->trf_enabled ? FATFS_TRF_LAST_INDEX : FATFS_BINARY_LAST_INDEX;
+    uint32_t last_index = w->csv_enabled ? FATFS_CSV_LAST_INDEX : FATFS_BINARY_LAST_INDEX;
     if (w->op == ST_FILE_OPEN_NEW && !w->opened && w->name_index <= last_index)
     {
         char name[FATFS_LOG_NAME_BYTES];
@@ -160,14 +187,14 @@ void st_fatfs_worker_step(st_fatfs_worker *w)
         }
         if (result == FR_OK)
         {
-            w->trf = (FatFsTrfState){0};
+            w->csv = (FatFsCsvState){0};
             w->opened = true;
         }
     }
     else if (w->opened)
     {
-        if (w->op == ST_FILE_WRITE && w->trf_enabled)
-            result = FatFsWorker_WriteTrf(w);
+        if (w->op == ST_FILE_WRITE && w->csv_enabled)
+            result = FatFsWorker_WriteCsv(w);
         else if (w->op == ST_FILE_WRITE)
         {
             UINT actual = 0;
@@ -178,7 +205,7 @@ void st_fatfs_worker_step(st_fatfs_worker *w)
         }
         else if (w->op == ST_FILE_SYNC)
             result = f_sync(&w->file);
-        else if (w->op == ST_FILE_CLOSE && (!w->trf_enabled || w->trf.end_seen))
+        else if (w->op == ST_FILE_CLOSE && (!w->csv_enabled || w->csv.end_seen))
         {
             result = f_close(&w->file);
             if (result == FR_OK)
@@ -196,11 +223,11 @@ bool st_fatfs_idle(const st_fatfs_worker *w)
            atomic_load_explicit(&w->state, memory_order_acquire) == FILE_FREE;
 }
 
-static bool FatFsWorker_CheckTrfLine(FIL *file, FSIZE_t file_bytes, bool last,
-                                    uint64_t elapsed_us, int32_t raw)
+static bool FatFsWorker_CheckCsvLine(FIL *file, FSIZE_t file_bytes, bool last,
+                                    uint64_t elapsed_us, int32_t raw, const FatFsCsvState *state)
 {
-    char expected[FATFS_TRF_LINE_BYTES], actual[FATFS_TRF_LINE_BYTES];
-    int length = FatFsWorker_FormatTrfLine(expected, sizeof expected, elapsed_us, raw);
+    char expected[FATFS_CSV_LINE_BYTES], actual[FATFS_CSV_LINE_BYTES];
+    int length = FatFsWorker_FormatCsvLine(expected, sizeof expected, elapsed_us, raw, state);
     if (length <= 0 || (size_t)length >= sizeof expected || (FSIZE_t)length > file_bytes)
         return false;
     if (last && f_lseek(file, file_bytes - (FSIZE_t)length) != FR_OK)
@@ -210,21 +237,24 @@ static bool FatFsWorker_CheckTrfLine(FIL *file, FSIZE_t file_bytes, bool last,
            !memcmp(expected, actual, (size_t)length);
 }
 
-FatFsTrfCheckResult FatFsWorker_CheckTrfLog(const st_fatfs_worker *w, FatFsTrfLogSummary *summary)
+FatFsCsvCheckResult FatFsWorker_CheckCsvLog(const st_fatfs_worker *w, FatFsCsvLogSummary *summary)
 {
-    if (!summary || !st_fatfs_idle(w) || !w->trf_enabled || !w->name_index || !w->trf.end_seen)
-        return FATFS_TRF_CHECK_UNAVAILABLE;
-    *summary = (FatFsTrfLogSummary){.bytes = w->trf.bytes, .samples = w->trf.samples,
-                                  .skipped = w->trf.skipped, .first_raw = w->trf.first_raw};
+    if (!summary || !st_fatfs_idle(w) || !w->csv_enabled || !w->name_index || !w->csv.end_seen)
+        return FATFS_CSV_CHECK_UNAVAILABLE;
+    *summary = (FatFsCsvLogSummary){.bytes = w->csv.bytes, .samples = w->csv.samples,
+                                  .skipped = w->csv.skipped, .first_raw = w->csv.first_raw};
     FatFsWorker_LogName(w, w->name_index - 1u, summary->name);
     FIL file;
     if (f_open(&file, summary->name, FA_READ) != FR_OK)
-        return FATFS_TRF_CHECK_ERROR;
-    bool matches = f_size(&file) == summary->bytes;
+        return FATFS_CSV_CHECK_ERROR;
+    char title[sizeof csv_header - 1];
+    UINT count;
+    bool matches = f_size(&file) == summary->bytes && f_read(&file, title, sizeof title, &count) == FR_OK &&
+                   count == sizeof title && !memcmp(title, csv_header, sizeof title);
     if (matches && summary->samples)
-        matches = FatFsWorker_CheckTrfLine(&file, summary->bytes, false, 0, summary->first_raw) &&
-                  FatFsWorker_CheckTrfLine(&file, summary->bytes, true,
-                                          w->trf.last_us - w->trf.first_us, w->trf.last_raw);
+        matches = FatFsWorker_CheckCsvLine(&file, summary->bytes, false, 0, summary->first_raw, &w->csv) &&
+                  FatFsWorker_CheckCsvLine(&file, summary->bytes, true,
+                                          w->csv.last_us - w->csv.first_us, w->csv.last_raw, &w->csv);
     FRESULT close = f_close(&file);
-    return matches && close == FR_OK ? FATFS_TRF_CHECK_OK : FATFS_TRF_CHECK_ERROR;
+    return matches && close == FR_OK ? FATFS_CSV_CHECK_OK : FATFS_CSV_CHECK_ERROR;
 }

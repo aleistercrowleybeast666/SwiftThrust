@@ -130,18 +130,23 @@ typedef enum
     IGNITION_OUTPUT_OK,
     IGNITION_OUTPUT_INVALID,
     IGNITION_OUTPUT_BUSY,
-    IGNITION_OUTPUT_FAULT
+    IGNITION_OUTPUT_FAULT,
+    IGNITION_OUTPUT_EXPIRED
 } IgnitionOutputResult;
+typedef uint32_t (*IgnitionOutputClock)(void *);
 /* The board owns an autonomous single pulse and a synchronous forced-low stop.
- * This reports the MCU signal, never igniter continuity or successful ignition. */
+ * The start callback checks the same clock against the permit deadline at the
+ * peripheral. This reports the MCU signal only. */
 typedef struct
 {
     void *ctx;
-    uint32_t (*now_ms)(void *);
+    IgnitionOutputClock now_ms;
     bool (*allowed)(void *, uint8_t mode);
-    IgnitionOutputResult (*start)(void *);
+    IgnitionOutputResult (*start)(void *, IgnitionOutputClock, uint32_t deadline_ms);
     IgnitionOutputResult (*stop)(void *);
     bool (*running)(void *);
+    /* NULL or 0 starts on FIRE. Otherwise PA0 stays low for this many milliseconds. */
+    uint32_t (*hold_ms)(void *, uint8_t mode);
 } IgnitionOutputPort;
 typedef struct IgnitionServer
 {
@@ -152,9 +157,9 @@ typedef struct IgnitionServer
     uint8_t query_request[8], query_reply[2][IGNITION_MAX_BYTES], query_count, query_next;
     bool query_cached;
     IgnitionOutputPort output;
-    uint32_t arm_id, deadline_ms;
-    uint8_t state, reason, mode;
-    bool output_bound;
+    uint32_t arm_id, deadline_ms, revoked_arm_id, pulse_at_ms;
+    uint8_t state, reason, mode, revoked_reason, output_result;
+    bool output_bound, pulse_pending;
 } IgnitionServer;
 void IgnitionServer_Init(IgnitionServer *, const uint8_t acquisition_uid[12],
                          const uint8_t controller_uid[12]);

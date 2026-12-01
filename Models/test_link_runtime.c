@@ -716,22 +716,35 @@ static void Output_TestTerminalTask(void)
     output.state = IGNITION_LOCKOUT;
     output.have_reply = true;
     output.operation = IGNITION_OPERATION_COMPLETE;
+    output.result = IGNITION_SNAPSHOT;
     st_link_client_step(&link, &client, 0, 0);
+    C(client.task.state == ST_TASK_RUNNING);
+    output.result = IGNITION_OUTPUT_ENDED;
+    st_link_client_step(&link, &client, 1, 0);
     C(client.task.state == ST_TASK_COMPLETED);
     output.state = IGNITION_SAFE;
     output.result = IGNITION_DISARMED;
-    st_link_client_step(&link, &client, 1, 0);
+    st_link_client_step(&link, &client, 2, 0);
     C(client.task.state == ST_TASK_COMPLETED && !model.writes && !output.pending);
+    client.task.state = ST_TASK_RUNNING;
+    output.state = IGNITION_LOCKOUT;
+    output.reason = IGNITION_REASON_LOCAL;
+    output.result = IGNITION_FAILED; /* A terminal QUERY can complete with a failed output. */
+    st_link_client_step(&link, &client, 3, 0);
+    C(client.task.state == ST_TASK_FAILED);
+    output.state = IGNITION_SAFE;
+    output.result = IGNITION_DISARMED;
+    st_link_client_step(&link, &client, 4, 0);
+    C(client.task.state == ST_TASK_FAILED);
     output.operation = IGNITION_OPERATION_UNKNOWN;
     client.task.state = ST_TASK_RUNNING;
-    st_link_client_step(&link, &client, 2, 0);
+    st_link_client_step(&link, &client, 5, 0);
     C(client.task.state == ST_TASK_UNKNOWN && !model.writes && !output.pending);
     client.task.state = ST_TASK_COMPLETED;
-    st_link_client_step(&link, &client, 3, 0);
+    st_link_client_step(&link, &client, 6, 0);
     C(client.task.state == ST_TASK_COMPLETED &&
       !model.writes); /* Matched recovered task result wins over initial output cache. */
-    G("R8 finite output ends automatically / subsequent DISARM preserves ENDED / UNKNOWN never "
-      "creates a new action");
+    G("R8 output outcome survives DISARM; LOCKOUT alone is insufficient; UNKNOWN never creates a new action");
 }
 int main(void)
 {

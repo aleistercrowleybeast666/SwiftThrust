@@ -11,6 +11,8 @@ with tempfile.TemporaryDirectory(prefix='swift-pulse-') as tmp:
   '-I',str(ROOT/'Models/ignition_f4_model'),*model_include_flags(ROOT),
   *map(str,sources),'-o',str(exe)],check=True)
  result=subprocess.check_output([str(exe)],text=True,timeout=15)
+ result+=subprocess.check_output([str(exe),'--fault-before-enable'],text=True,timeout=15)
+ result+=subprocess.check_output([str(exe),'--fault-during-init'],text=True,timeout=15)
  report=datetime.datetime.now(datetime.timezone.utc).isoformat()+'\nHost register model only; no electrical or hardware timing claim.\n'+result
  for p in sources+[ROOT/'Models/ignition_f4_model/stm32f4xx_hal.h']:
   report+='SHA256 '+p.relative_to(ROOT).as_posix()+' '+hashlib.sha256(p.read_bytes()).hexdigest()+'\n'

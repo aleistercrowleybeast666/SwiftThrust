@@ -1,6 +1,6 @@
 # 2026-10-22 R8交接
 
-当前以[完整R8协议](Models/LORA_PROTOCOL_R8.md)和[R8交付](Models/R8_DELIVERY.md)为准。统一四行中英文菜单、共用任务状态和32位基础事务；2秒STATUS，Pair ID与固有UID绑定，掉线恢复原会话不打断日志。真实输出默认关闭，1秒仅候选模拟参数，硬件和真实时长待单独审核。原ADC DMA、FatFs、永久标定和NV边界保留；会话零点单独记录。没有烧录或实物验收。
+当前行为以[完整R8协议](Models/LORA_PROTOCOL_R8.md)和 `Common/Inc/st_project_config.h` 为准。[R8交付](Models/R8_DELIVERY.md)里“输出默认关闭”是 2026-10-22 的交付记录，不是现行配置。现行 PA0 为已启用的单次 1000 ms 阻性负载脉冲，ARM 许可 10 秒，profile 为 1。`ST_OUTPUT_SAFETY_REVIEWED` 只表示配置、代码和 CAD 审查。2026-11-30 在负载断开时用万用表确认 PA0 能输出约 3.3 V 和 0 V；菜单 ARM/FIRE 触发的 TIM2 单脉冲尚未在板上走过。
 
 以下内容全部为历史交接，不能覆盖R8现行协议和安全默认值。
 

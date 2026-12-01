@@ -50,7 +50,6 @@ static st_fatfs_worker worker;
 static st_logger logger;
 static st_cal_system calibration;
 static st2_cal_port cal_port;
-static st_ref_sensor sensor;
 static st_radio_hal radio_hal;
 static st_radio radio;
 static st_link_runtime link;
@@ -421,15 +420,15 @@ static void status(void *ctx)
 }
 static void Acquisition_ReportLastLog(void)
 {
-    FatFsTrfLogSummary summary;
-    FatFsTrfCheckResult result = idle(NULL) ? FatFsWorker_CheckTrfLog(&worker, &summary)
-                                           : FATFS_TRF_CHECK_UNAVAILABLE;
-    if (result == FATFS_TRF_CHECK_UNAVAILABLE)
+    FatFsCsvLogSummary summary;
+    FatFsCsvCheckResult result = idle(NULL) ? FatFsWorker_CheckCsvLog(&worker, &summary)
+                                           : FATFS_CSV_CHECK_UNAVAILABLE;
+    if (result == FATFS_CSV_CHECK_UNAVAILABLE)
     {
         emit(NULL, "LOG NO CLOSED FILE OR BUSY\r\n");
         return;
     }
-    if (result != FATFS_TRF_CHECK_OK)
+    if (result != FATFS_CSV_CHECK_OK)
     {
         emit(NULL, "LOG READBACK ERROR\r\n");
         return;
@@ -594,8 +593,7 @@ static void fast_service(void)
 static bool cal_request(void *ctx, const uint8_t p[14])
 {
     (void)ctx;
-    return (sensor.configured || p[0] >= 7) && cal_port.request &&
-           cal_port.request(cal_port.ctx, p);
+    return cal_port.request && cal_port.request(cal_port.ctx, p);
 }
 static bool cal_snapshot(void *ctx, uint8_t p[64])
 {
@@ -642,7 +640,9 @@ static bool prepare(void *ctx)
         !ads.ready || !rate_ok || !last_valid_us ||
         us - last_valid_us > ST_ADC_FRESH_US || !st_fatfs_idle(&worker) || !idle(NULL))
         return false;
-    if (!st_ref_prepare_start(&logger, cal_port, server.epoch, true, sensor.configured))
+    if (!st_ref_prepare_start(&logger, cal_port, server.epoch, true,
+                              calibration.active.valid || calibration.service.scale.nominal) ||
+        !logger.config.calibration_valid)
         return false;
     logger.config.measured_rate_millihz = measured_rate_millihz;
     return true;
@@ -669,13 +669,32 @@ static bool Ignition_CheckLocal(void *ctx, uint8_t mode)
     (void)ctx;
     bool voltage_ok = supply.valid && supply.mv >= ST_VDDA_MIN_MV && supply.mv <= ST_VDDA_MAX_MV &&
                       supply_view.age_ms <= ST_VDDA_FRESH_MS;
-    if (!clock_ready || clock_fault || !voltage_ok || radio.failed || cal_locked(NULL))
+    if (!clock_ready || clock_fault || !voltage_ok || cal_locked(NULL))
+        return false;
+    uint64_t us = st_reference_time_us(NULL);
+    StLinkHealth health = Link_GetHealth(server.have_peer_status, server.peer_received_ms,
+                                         (uint32_t)(us / 1000u), radio.failed);
+    if (health != ST_LINK_OK && health != ST_LINK_SLOW)
         return false;
     if (mode == 1)
         return logger.state == ST_IDLE;
     return mode == 2 && logger.state == ST_CAPTURING && !source_fault && !ads.failed && rate_ok &&
-           last_valid_us && st_reference_time_us(NULL) - last_valid_us <= ST_ADC_FRESH_US &&
+           last_valid_us && us - last_valid_us <= ST_ADC_FRESH_US &&
            mounted && present(NULL) && !block.fault && !st_logger_error_count(&logger);
+}
+/* FIRE for combined mode is accepted only after capture is already running, so the
+ * auto-zero window has closed. Still wait one full current window plus a fixed margin. */
+static uint32_t Ignition_AutoZeroHoldMs(void *ctx, uint8_t mode)
+{
+    (void)ctx;
+    if (mode != 2u || !calibration.endpoint.auto_zero)
+        return 0;
+    uint32_t rate = measured_rate_millihz != 0u ? measured_rate_millihz : ST_ADC_RATE_MILLIHZ;
+    uint64_t span_us = (uint64_t)ST_ZERO_WINDOW_SAMPLES * 1000000ull;
+    uint64_t zero_ms = (span_us + (uint64_t)rate - 1ull) / (uint64_t)rate;
+    if (zero_ms > ST_ZERO_TIMEOUT_MS)
+        zero_ms = ST_ZERO_TIMEOUT_MS;
+    return (uint32_t)(zero_ms + ST_OUTPUT_AUTO_ZERO_MARGIN_MS);
 }
 static void server_init(void)
 {
@@ -685,7 +704,8 @@ static void server_init(void)
     if (ST_OUTPUT_HARDWARE_ENABLED &&
         IgnitionServer_BindOutput(
             &ignition, (IgnitionOutputPort){NULL, now_ms, Ignition_CheckLocal, IgnitionPulse_Start,
-                                            IgnitionPulse_Stop, IgnitionPulse_IsRunning}) !=
+                                            IgnitionPulse_Stop, IgnitionPulse_IsRunning,
+                                            Ignition_AutoZeroHoldMs}) !=
             IGNITION_OUTPUT_OK)
         fatal();
     if (paired && IgnitionServer_SetKey(&ignition, st_ref_ignition_key()) != IGNITION_KEY_OK)
@@ -707,7 +727,7 @@ static void server_init(void)
 }
 static void storage_init(void)
 {
-    FatFsWorker_InitTrf(&worker, false);
+    FatFsWorker_InitCsv(&worker, false);
     if (!present(NULL))
         return;
     sd.Instance = SDIO;
@@ -725,28 +745,17 @@ static void storage_init(void)
     st_block_bind(&block, st_sdio_hal_port(&sd_hal), sd.SdCard.LogBlockNbr, 1, 250, true);
     st_diskio_bind(&block);
     mounted = f_mount(&volume, "", 1) == FR_OK;
-    FatFsWorker_InitTrf(&worker, mounted);
+    FatFsWorker_InitCsv(&worker, mounted);
 }
 static void sensor_init(void)
 {
-    if (mounted)
-    {
-        FIL file;
-        UINT count = 0;
-        char text[1024];
-        if (f_open(&file, "SENSOR.CFG", FA_READ) == FR_OK)
-        {
-            bool size = f_size(&file) > 0 && f_size(&file) <= sizeof text;
-            FRESULT read = size ? f_read(&file, text, sizeof text, &count) : FR_INVALID_PARAMETER;
-            FRESULT close = f_close(&file);
-            if (size && read == FR_OK && close == FR_OK)
-                (void)st_ref_sensor_parse(&sensor, text, count);
-        }
-    }
-    (void)st_cal_system_init(&calibration, &logger, &worker, NULL, sensor.binding, sensor.policy,
-                             NULL, st_reference_time_us);
-    calibration.endpoint.auto_zero =
-        sensor.configured ? sensor.auto_zero : ST_AUTO_ZERO_DEFAULT != 0;
+    CardCalibrationProfile card = Sensor_GetCardProfile();
+    st_cal_disk_state disk = st_cal_system_init(&calibration, &logger, &worker, NULL, card.binding,
+                                                card.policy, NULL, st_reference_time_us);
+    if (!mounted)
+        calibration.service.setup_error = present(NULL) ? ST_CAL_TF_MOUNT_FAILED : ST_CAL_TF_ABSENT;
+    else if (disk == ST_CAL_DISK_IO || disk == ST_CAL_DISK_DAMAGED || disk == ST_CAL_DISK_BUSY)
+        calibration.service.setup_error = ST_CAL_STORAGE_ERROR;
     cal_port = st_cal_endpoint_port(&calibration.endpoint);
 }
 void _init(void)
@@ -787,7 +796,7 @@ int main(void)
     if (!st_ads_hal_bind(&ads_hal, &ads_spi, ACQ_ADC_CS_PORT, ACQ_ADC_CS_PIN, HAL_GetTick, 20,
                          clock_ready))
         fatal();
-    st_ads_config adc_config = sensor.configured ? sensor.adc_config : st_ref_ads_config(clock_ready);
+    st_ads_config adc_config = st_ref_ads_config(clock_ready);
     logger.config.gain_ch0 = adc_config.gain;
     logger.config.pga_bypass = adc_config.pga_bypass;
     st_ads_init(&ads, st_ads_hal_port(&ads_hal), adc_config,
@@ -852,14 +861,30 @@ int main(void)
             rate_time_us = us;
             rate_sequence = capture.drdy_edges;
         }
+        bool card_present = mounted ? st_block_present(&block) : present(NULL);
+        if (!card_present)
+        {
+            /* Removal invalidates this mount even if another card is inserted before the next I/O. */
+            mounted = false;
+            calibration.service.setup_error = ST_CAL_TF_ABSENT;
+        }
+        else if (!mounted)
+            calibration.service.setup_error = ST_CAL_TF_MOUNT_FAILED;
+        else if (block.fault)
+            calibration.service.setup_error = ST_CAL_STORAGE_ERROR;
         st_cal_endpoint_step(&calibration.endpoint);
         {
             bool fresh = last_valid_us && us - last_valid_us <= ST_ADC_FRESH_US;
+            uint64_t age_ms = last_valid_us && us >= last_valid_us ? (us - last_valid_us) / 1000u
+                                                                   : UINT64_MAX;
+            const StLinkAdcTelemetry adc = {
+                .rate_millihz = rate_checked ? measured_rate_millihz : 0u,
+                .age_ms = age_ms < UINT16_MAX ? (uint16_t)age_ms : UINT16_MAX,
+                .clock_verified = clock_ready && !clock_fault};
             st2_measurement measurement = {
-                .tf =
-                    block.fault || !present(NULL)
-                        ? ST2_TF_FAULT
-                        : (worker.opened ? ST2_TF_OPEN : (mounted ? ST2_TF_READY : ST2_TF_UNKNOWN)),
+                .tf = block.fault || !mounted ? ST2_TF_FAULT
+                      : worker.opened         ? ST2_TF_OPEN : ST2_TF_READY,
+                .tf_detail = !card_present ? ST2_TF_CARD_ABSENT : !mounted ? ST2_TF_MOUNT_FAILED : 0,
                 .voltage_fresh = battery.voltage.valid && battery_view.age_ms <= BATTERY_FRESH_MS,
                 .adc_fresh = fresh,
                 /* Not-yet-measured startup/reconnect readiness is UNKNOWN, not
@@ -868,7 +893,8 @@ int main(void)
                                    st_logger_error_count(&logger) > 0,
                 .mv = battery.voltage.valid && battery.voltage.mv <= 65534
                           ? (uint16_t)battery.voltage.mv
-                          : UINT16_MAX};
+                          : UINT16_MAX,
+                .adc = &adc};
             uint32_t previous_id = server.highest_id;
             st_link_server_step(&link, &server, measurement, us);
             if (server.highest_id != previous_id && server.detail_id == server.highest_id)
@@ -877,8 +903,7 @@ int main(void)
                 link_test_flash = true;
             }
         }
-        /* RF faults never interrupt local ADC/TF recording. The execution policy
-         * independently removes authorization/cuts the signal on a radio fault. */
+        /* Local recording is independent of RF. Output authorization also checks peer freshness. */
         uint32_t led_ms = now_ms(NULL);
         if ((uint32_t)(led_ms - link_test_ms) >= ST_LINK_TEST_LED_MS)
             link_test_flash = false;

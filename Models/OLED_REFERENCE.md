@@ -8,4 +8,4 @@ SwiftThrust默认恢复 SSD1306/0x3C/无列偏移，G071候选PB8=SCL、PB9=SDA�
 
 2026-10-21菜单统一：仅采集保留START、STOP、CALIBRATION、BACK；仅点火和点火并采集提供START、STOP、BACK。START确认后申请ARM，组合先等待采集进入记录；收到许可后进入独立FIRE确认，仍默认BACK，须旋转到CONFIRM FIRE再按下。STOP/BACK撤销准备并关闭MCU信号，组合另停止采集收尾。脉冲自然结束后组合继续记录。
 
-ReferenceApp内置项目校验、自动连接和点火客户端。进入页面查询详情，空闲时最多1.5秒查询一次；许可有效期间不以查询覆盖授权。界面区分MCU OUTPUT LOW、ARMED、MCU PULSE ACTIVE、PULSE ENDED与RESULT UNKNOWN，外部反馈始终UNKNOWN。未附加协议客户端的独立组件预览仍显示N/A；实际菜单见[当前C帧缓冲预览](ignition_ui_preview.png)，字段与操作条件见[完整R7流程](LORA_PROTOCOL.md)。
+ReferenceApp内置项目校验、自动连接和点火客户端。进入页面查询详情，空闲时最多1.5秒查询一次；许可有效期间不以查询覆盖授权。界面区分MCU OUTPUT LOW、ARMED、MCU PULSE ACTIVE、PULSE ENDED与RESULT UNKNOWN，外部反馈始终UNKNOWN。未附加协议客户端的独立组件预览仍显示N/A。现行菜单和操作条件以[R8协议](LORA_PROTOCOL_R8.md)为准。仅点火页只有“返回”和“开始”，故意没有停止：真实点火的启动时刻不可知，按下停止不能判断真实点火一定不会发生，若放上停止会让人误以为已经安全。采集页和组合页的停止只停止采样。上文 2026-10-21 的停止项和[R7流程](LORA_PROTOCOL.md)只作历史对照。

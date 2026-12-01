@@ -53,7 +53,7 @@ static st2_timing Timing(void)
 }
 static st2_measurement Measured(void)
 {
-    return (st2_measurement){ST2_TF_READY, true, true, false, 4100};
+    return (st2_measurement){.tf = ST2_TF_READY, .voltage_fresh = true, .adc_fresh = true, .mv = 4100};
 }
 static size_t Pack(st2_packet p, uint8_t *out)
 {
@@ -157,9 +157,18 @@ static void Sessions(void)
     l.state = ST_CAPTURING;
     l.generation = 123;
     s.task = (StTask){ST_TASK_CAPTURE, ST_TASK_RUNNING, 77, 0};
+    uint32_t link_generation = c.link_generation;
+    c.details.complete = c.sensor_have_view = c.cal_have_view = true;
+    c.details.data[0] = c.sensor_view[0] = c.cal_view[0] = 42;
+    st_ui ui = {.page = ST_UI_STATUS, .link_generation = link_generation,
+                .notice = ST_UI_NOTICE_DONE, .notice_item = ST_UI_STATUS_SENSOR};
     c.pending = false;
     Connect(&c, &s, 8000);
     C(c.resumed && s.epoch == session && l.state == ST_CAPTURING && l.generation == 123);
+    C(c.link_generation == link_generation + 1 && !c.details.complete && !c.sensor_have_view &&
+      !c.cal_have_view && !c.details.data[0] && !c.sensor_view[0] && !c.cal_view[0]);
+    st_ui2_service(&ui, &c, 8000);
+    C(ui.notice == ST_UI_NOTICE_NONE && ui.page == ST_UI_STATUS);
     c.have_status = false;
     c.link = ST2_LINK_COMMIT;
     uint8_t stale[64];
@@ -300,7 +309,27 @@ static void Details(void)
       !memcmp(repeat, first, a));
     C(Link_QueryDetails(&client, 1) == ST_LINK_REQUEST_OK);
     C(!st2_client_receive(&client, first, a, 2) && client.pending && !client.details.complete);
-    client.pending = false;
+    const StLinkAdcTelemetry adc = {.rate_millihz = 1975529, .age_ms = 2, .clock_verified = true};
+    st2_measurement live = Measured();
+    live.adc = &adc;
+    live.tf_detail = ST2_TF_MOUNT_FAILED;
+    logger.have_sample = false;
+    logger.config.clock_verified = false;
+    n = Pack(client.request, request);
+    a = st2_server_receive(&server, request, n, live, 1002000, first);
+    b = st2_server_poll(&server, live, 1003000, second);
+    C(a == 35 && b == 26);
+    C(st2_client_receive(&client, first, a, 2) && st2_client_receive(&client, second, b, 2));
+    C(st_get32(client.details.data) == adc.rate_millihz && st_get16(client.details.data + 20) == 2);
+    st_ui2_render(&ui, &client, own, 2, &model);
+    C(!strcmp(model.rows[1], "ADC 1975Hz 2ms"));
+    client.flags = (uint8_t)((client.flags & ~24u) | (ST2_TF_FAULT << 3));
+    st_ui2_render(&ui, &client, own, 2, &model);
+    C(!strcmp(model.rows[0], Ui_Text("TF: 挂载失败", "TF: MOUNT FAILED")));
+    C(!strcmp(model.rows[2], Ui_Text("丢样0 错误0", "DROP 0 ERR 0")));
+    st_put16(client.details.data + 20, UINT16_MAX);
+    st_ui2_render(&ui, &client, own, 2, &model);
+    C(!strcmp(model.rows[1], Ui_Text("ADC 1975Hz 无样本", "ADC 1975Hz NO DATA")));
     client.need_recovery = true;
     C(Link_QueryTask(&client, 2) == ST_LINK_REQUEST_OK);
     n = Pack(
@@ -308,8 +337,80 @@ static void Details(void)
             .type = ST2_ACK, .epoch = client.epoch, .id = client.request.id, .flags = ST2_OLD},
         repeat);
     C(st2_client_receive(&client, repeat, n, 2) && client.link == ST2_LINK_DOWN && !client.pending);
-    G("R8 real ADC details render / lowercase z raster / controller battery label / common ID / frozen two-part DATA / reorder / duplicate / "
-      "late view cannot replace new query");
+    G("R8 live ADC details when idle / unavailable age / quality counters / golden raster / "
+      "two-part snapshot, reordering and late reply fencing");
+}
+static bool Sensor_GetSnapshot(void *ctx, uint8_t data[12])
+{
+    (void)ctx;
+    data[0] = ST_ZERO_READY;
+    data[1] = 1;
+    return true;
+}
+static void Ui_CheckDiagnosticMenu(void)
+{
+    st_logger logger;
+    st_logger_init(&logger, (st_log_config){0}, (st_file_port){0});
+    st2_server server;
+    st2_server_init(&server, &logger, (st2_nv_port){0}, Timing(), acq, ctrl, 0);
+    server.active = server.offered = true;
+    server.epoch = 5;
+    st2_client client;
+    st2_client_init(&client, (st2_nv_port){0}, Timing(), ctrl, acq);
+    client.link = ST2_LINK_UP;
+    client.epoch = 5;
+    client.have_status = true;
+    client.next_command = 1;
+    st_ui ui = {.page = ST_UI_STATUS, .top = ST_UI_STATUS_ADC, .selection = ST_UI_STATUS_SENSOR};
+    st_ui_model model;
+    st_voltage_view own = {0};
+    uint8_t request[ST2_MAX], reply[ST2_MAX];
+    C(st_ui2_handle(&ui, ST_UI_PRESS, &client, 0));
+    st_ui2_render(&ui, &client, own, 0, &model);
+    C(!strcmp(model.rows[2], Ui_Text("等待响应", "WAITING")));
+    size_t n = Pack(client.request, request);
+    size_t m = st2_server_receive(&server, request, n, Measured(), 0, reply);
+    C(st2_client_receive(&client, reply, m, 0));
+    st_ui2_service(&ui, &client, 0);
+    st_ui2_render(&ui, &client, own, 0, &model);
+    C(!strcmp(model.rows[2], Ui_Text("请求被拒", "REJECTED")));
+
+    st2_server_attach_calibration(&server, (st2_cal_port){.sensor_snapshot = Sensor_GetSnapshot});
+    C(st_ui2_handle(&ui, ST_UI_PRESS, &client, 1));
+    n = Pack(client.request, request);
+    m = st2_server_receive(&server, request, n, Measured(), 1000, reply);
+    C(st2_client_receive(&client, reply, m, 1));
+    st_ui2_service(&ui, &client, 1);
+    st_ui2_render(&ui, &client, own, 1, &model);
+    C(!strcmp(model.rows[2], Ui_Text("置零就绪 自动开", "ZERO READY AUTO ON")));
+    unsigned width;
+    C(Ui_ValidateText(model.rows[2], &width) == UI_TEXT_OK && width <= 124);
+
+    ui.selection = ST_UI_STATUS_ADC;
+    uint32_t now = 2;
+    C(st_ui2_handle(&ui, ST_UI_PRESS, &client, now));
+    uint32_t window = client.timing.ack_rto_ms + client.timing.max_airtime_ms;
+    for (unsigned i = 0; i < client.timing.attempts; i++)
+    {
+        C(st2_client_tx_due(&client, now, request, &n));
+        st2_client_tx_accepted(&client);
+        st2_client_tx_done(&client, now, 0);
+        now += window;
+    }
+    C(!st2_client_tx_due(&client, now - 1u, request, &n) && client.pending);
+    C(!st2_client_tx_due(&client, now, request, &n) && !client.pending);
+    st_ui2_service(&ui, &client, now);
+    st_ui2_render(&ui, &client, own, now, &model);
+    C(!strcmp(model.rows[0], Ui_Text("响应超时", "TIMEOUT")));
+    C(ST_UI_STATUS_RECONNECT == 0 && ST_UI_STATUS_SCALE == 1);
+    ui.selection = ST_UI_STATUS_RECONNECT;
+    C(st_ui2_handle(&ui, ST_UI_PRESS, &client, now));
+    C(ui.notice == ST_UI_NOTICE_RECONNECT);
+    now += client.timing.operation_ms + 1u;
+    C(!st2_client_tx_due(&client, now, request, &n) && client.link == ST2_LINK_DOWN);
+    st_ui2_service(&ui, &client, now);
+    C(ui.notice == ST_UI_NOTICE_TIMEOUT);
+    G("R8 inline diagnostic wait, explicit sensor failure, zero/auto-zero result and bounded details timeout");
 }
 static void Heartbeat(void)
 {
@@ -373,12 +474,26 @@ static void Menus(void)
     }
     st_ui_init(&ui);
     ui.selection = 3;
+    st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
+    unsigned tile_width;
+    C(!strcmp(m.rows[3], Ui_Text("状态与设置", "STATUS/SET")));
+    C(Ui_ValidateText(m.rows[3], &tile_width) == UI_TEXT_OK && tile_width == 60);
     (void)st_ui2_handle(&ui, ST_UI_PRESS, &c, 0);
     for (unsigned i = 0; i < ST_UI_STATUS_COUNT; i++)
     {
         st_ui2_render(&ui, &c, (st_voltage_view){0}, 0, &m);
         C(m.inverse_row < ST_UI_LIST_ROWS);
         (void)st_ui2_handle(&ui, ST_UI_NEXT, &c, 0);
+    }
+    ui.selection = ST_UI_STATUS_LANGUAGE;
+    st2_client offline = {0};
+    for (unsigned press = 0; press < 2; press++)
+    {
+        bool was_chinese = !strcmp(Ui_Text("ZH", "EN"), "ZH");
+        C(!st_ui2_handle(&ui, ST_UI_PRESS, &offline, 0) && !offline.pending);
+        st_ui2_render(&ui, &offline, (st_voltage_view){0}, 0, &m);
+        C(!strcmp(m.rows[m.inverse_row], was_chinese ? "LANGUAGE: EN / 中文" : "语言：中文 / EN"));
+        C(Ui_ValidateText(m.rows[m.inverse_row], &tile_width) == UI_TEXT_OK && tile_width <= 122);
     }
     ui.page = ST_UI_STATUS;
     ui.top = 2;
@@ -448,6 +563,7 @@ unsigned st_test_r2(unsigned *out)
     Sessions();
     Transactions();
     Details();
+    Ui_CheckDiagnosticMenu();
     Heartbeat();
     Menus();
     *out += groups;

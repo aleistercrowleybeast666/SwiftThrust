@@ -1,6 +1,7 @@
 #include "st_ignition.h"
 #include "st_link2.h"
 #include "st_console.h"
+#include "st_reference.h"
 #include "st_ui.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -354,9 +355,9 @@ static void IgnitionTest_CheckConsoleUi(void)
 }
 typedef struct
 {
-    uint32_t now, ends;
+    uint32_t now, ends, start_delay_ms, hold_ms;
     unsigned starts, stops;
-    bool enabled, allow;
+    bool enabled, allow, fail_start, hold_combined;
 } IgnitionTest_Output;
 static uint32_t IgnitionTest_Now(void *ctx)
 {
@@ -371,15 +372,28 @@ static bool IgnitionTest_Running(void *ctx)
     IgnitionTest_Output *output = ctx;
     return output->enabled && (int32_t)(output->now - output->ends) < 0;
 }
-static IgnitionOutputResult IgnitionTest_Start(void *ctx)
+static IgnitionOutputResult IgnitionTest_Start(void *ctx, IgnitionOutputClock now_ms,
+                                               uint32_t deadline_ms)
 {
     IgnitionTest_Output *output = ctx;
+    output->now += output->start_delay_ms;
+    if ((int32_t)(now_ms(ctx) - deadline_ms) >= 0)
+        return IGNITION_OUTPUT_EXPIRED;
+    if (output->fail_start)
+        return IGNITION_OUTPUT_FAULT;
     if (IgnitionTest_Running(ctx))
         return IGNITION_OUTPUT_BUSY;
     output->starts++;
     output->enabled = true;
     output->ends = output->now + IGNITION_PULSE_MS;
     return IGNITION_OUTPUT_OK;
+}
+static uint32_t IgnitionTest_HoldMs(void *ctx, uint8_t mode)
+{
+    IgnitionTest_Output *output = ctx;
+    if (mode != 2u || !output->hold_combined)
+        return 0;
+    return output->hold_ms;
 }
 static IgnitionOutputResult IgnitionTest_Stop(void *ctx)
 {
@@ -405,7 +419,7 @@ static void IgnitionTest_CheckBoundOutput(void)
     C(IgnitionServer_BindOutput(
           &server,
           (IgnitionOutputPort){&output, IgnitionTest_Now, IgnitionTest_Allowed, IgnitionTest_Start,
-                               IgnitionTest_Stop, IgnitionTest_Running}) == IGNITION_OUTPUT_OK);
+                               IgnitionTest_Stop, IgnitionTest_Running, NULL}) == IGNITION_OUTPUT_OK);
     C(!IgnitionTest_Running(&output));
     C(IgnitionServer_SetKey(&server, key) == IGNITION_KEY_OK);
     C(IgnitionServer_SetSession(&server, 7, true) == IGNITION_SESSION_OK);
@@ -419,7 +433,11 @@ static void IgnitionTest_CheckBoundOutput(void)
     C(IgnitionTest_Exchange(&server, 2, IGNITION_ARM, 1, 0, 1).data[1] == IGNITION_ARM_GRANTED);
     C(server.deadline_ms == deadline);
     output.now++;
-    C(IgnitionTest_Exchange(&server, 3, IGNITION_FIRE, 1, arm, 1).data[1] == IGNITION_REJECTED);
+    reply = IgnitionTest_Exchange(&server, 2, IGNITION_ARM, 1, 0, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[2] == IGNITION_SAFE &&
+      reply.data[3] == IGNITION_REASON_LEASE && !st_get32(reply.data + 4));
+    reply = IgnitionTest_Exchange(&server, 3, IGNITION_FIRE, 1, arm, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[3] == IGNITION_REASON_LEASE);
     C(!output.starts && server.state == IGNITION_SAFE);
     reply = IgnitionTest_Exchange(&server, 4, IGNITION_ARM, 2, 0, 1);
     arm = st_get32(reply.data + 4);
@@ -455,12 +473,190 @@ static void IgnitionTest_CheckBoundOutput(void)
     output.allow = true;
     C(IgnitionTest_Exchange(&server, 14, IGNITION_DISARM, 0, 0, 0).data[1] == IGNITION_DISARMED);
     reply = IgnitionTest_Exchange(&server, 15, IGNITION_ARM, 1, 0, 1);
-    C(IgnitionTest_Exchange(&server, 16, IGNITION_FIRE, 1, st_get32(reply.data + 4), 1).data[1] ==
+    arm = st_get32(reply.data + 4);
+    output.allow = false;
+    reply = IgnitionTest_Exchange(&server, 15, IGNITION_ARM, 1, 0, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[2] == IGNITION_SAFE &&
+      reply.data[3] == IGNITION_REASON_LOCAL && !st_get32(reply.data + 4));
+    output.allow = true;
+    reply = IgnitionTest_Exchange(&server, 16, IGNITION_FIRE, 1, arm, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[3] == IGNITION_REASON_LOCAL);
+    C(!IgnitionTest_Running(&output) && output.starts == 2);
+    reply = IgnitionTest_Exchange(&server, 17, IGNITION_ARM, 1, 0, 1);
+    arm = st_get32(reply.data + 4);
+    output.now = server.deadline_ms - 1u;
+    output.start_delay_ms = 1u;
+    reply = IgnitionTest_Exchange(&server, 18, IGNITION_FIRE, 1, arm, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[3] == IGNITION_REASON_LEASE);
+    C(!IgnitionTest_Running(&output) && output.starts == 2);
+    reply = IgnitionTest_Exchange(&server, 17, IGNITION_ARM, 1, 0, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[3] == IGNITION_REASON_LEASE);
+    output.start_delay_ms = 0;
+    reply = IgnitionTest_Exchange(&server, 19, IGNITION_ARM, 1, 0, 1);
+    C(IgnitionTest_Exchange(&server, 20, IGNITION_FIRE, 1, st_get32(reply.data + 4), 1).data[1] ==
       IGNITION_FIRE_ACCEPTED);
     C(IgnitionServer_SetSession(&server, 0, false) == IGNITION_SESSION_OK);
     C(!IgnitionTest_Running(&output) && server.state == IGNITION_SAFE);
     G("bound signal: 10s ARM expiry/wrap, mode binding, one configured simulation pulse, duplicate FIRE, lockout, "
-      "DISARM fence, local fault and reconnect cutoff");
+      "DISARM fence, local fault, expiry during output setup and reconnect cutoff");
+}
+static void IgnitionTest_CheckAutoZeroHold(void)
+{
+    IgnitionServer server;
+    IgnitionTest_Output output = {.allow = true, .hold_combined = true, .hold_ms = 200};
+    IgnitionServer_Init(&server, acq, ctrl);
+    C(IgnitionServer_BindOutput(
+          &server, (IgnitionOutputPort){&output, IgnitionTest_Now, IgnitionTest_Allowed,
+                                        IgnitionTest_Start, IgnitionTest_Stop, IgnitionTest_Running,
+                                        IgnitionTest_HoldMs}) == IGNITION_OUTPUT_OK);
+    C(IgnitionServer_SetKey(&server, key) == IGNITION_KEY_OK);
+    C(IgnitionServer_SetSession(&server, 7, true) == IGNITION_SESSION_OK);
+    IgnitionPacket reply = IgnitionTest_Exchange(&server, 1, IGNITION_ARM, 1, 0, 1);
+    uint32_t arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 2, IGNITION_FIRE, 1, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    C(output.starts == 1 && IgnitionTest_Running(&output) && !server.pulse_pending);
+    output.now += IGNITION_PULSE_MS;
+    IgnitionServer_Service(&server);
+    C(server.state == IGNITION_LOCKOUT);
+    C(IgnitionTest_Exchange(&server, 3, IGNITION_DISARM, 0, 0, 0).data[1] == IGNITION_DISARMED);
+    reply = IgnitionTest_Exchange(&server, 4, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    reply = IgnitionTest_Exchange(&server, 5, IGNITION_FIRE, 2, arm, 1);
+    C(reply.data[1] == IGNITION_FIRE_ACCEPTED && reply.data[2] == IGNITION_ARMED);
+    C(output.starts == 1 && !IgnitionTest_Running(&output) && server.pulse_pending);
+    C(server.pulse_at_ms == output.now + output.hold_ms);
+    output.now += output.hold_ms - 1u;
+    IgnitionServer_Service(&server);
+    C(output.starts == 1 && server.pulse_pending && server.state == IGNITION_ARMED);
+    output.now++;
+    IgnitionServer_Service(&server);
+    C(output.starts == 2 && IgnitionTest_Running(&output) && !server.pulse_pending);
+    C(server.state == IGNITION_FIRING);
+    IgnitionServer_Service(&server);
+    C(output.starts == 2);
+    output.now += IGNITION_PULSE_MS;
+    IgnitionServer_Service(&server);
+    C(server.state == IGNITION_LOCKOUT);
+    C(IgnitionTest_Exchange(&server, 6, IGNITION_DISARM, 0, 0, 0).data[1] == IGNITION_DISARMED);
+    reply = IgnitionTest_Exchange(&server, 7, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 8, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    C(server.pulse_pending && output.starts == 2);
+    C(IgnitionTest_Exchange(&server, 9, IGNITION_DISARM, 0, 0, 0).data[1] == IGNITION_DISARMED);
+    C(!server.pulse_pending && output.starts == 2 && !IgnitionTest_Running(&output));
+    output.now += output.hold_ms + 10u;
+    IgnitionServer_Service(&server);
+    C(output.starts == 2);
+    C(IgnitionTest_Exchange(&server, 8, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FAILED);
+    reply = IgnitionTest_Exchange(&server, 10, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 11, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    output.allow = false;
+    IgnitionServer_Service(&server);
+    C(!server.pulse_pending && output.starts == 2 && server.state == IGNITION_SAFE &&
+      server.reason == IGNITION_REASON_LOCAL);
+    C(IgnitionTest_Exchange(&server, 11, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FAILED);
+    output.allow = true;
+    reply = IgnitionTest_Exchange(&server, 12, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 13, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    output.now = server.deadline_ms;
+    IgnitionServer_Service(&server);
+    C(!server.pulse_pending && output.starts == 2 && server.reason == IGNITION_REASON_LEASE);
+    C(IgnitionTest_Exchange(&server, 13, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FAILED);
+    reply = IgnitionTest_Exchange(&server, 14, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    output.now = server.deadline_ms - (output.hold_ms + ST_OUTPUT_START_GUARD_MS);
+    reply = IgnitionTest_Exchange(&server, 15, IGNITION_FIRE, 2, arm, 1);
+    C(reply.data[1] == IGNITION_REJECTED && reply.data[3] == IGNITION_REASON_LEASE);
+    C(!server.pulse_pending && output.starts == 2 && server.state == IGNITION_SAFE);
+    reply = IgnitionTest_Exchange(&server, 16, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 17, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    server.state = IGNITION_SAFE;
+    IgnitionServer_Service(&server);
+    C(!server.pulse_pending && output.starts == 2 && server.state == IGNITION_SAFE);
+    C(IgnitionTest_Exchange(&server, 17, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FAILED);
+    reply = IgnitionTest_Exchange(&server, 18, IGNITION_ARM, 2, 0, 1);
+    arm = st_get32(reply.data + 4);
+    C(IgnitionTest_Exchange(&server, 19, IGNITION_FIRE, 2, arm, 1).data[1] == IGNITION_FIRE_ACCEPTED);
+    C(IgnitionServer_SetSession(&server, 0, false) == IGNITION_SESSION_OK);
+    C(!server.pulse_pending && output.starts == 2 && server.state == IGNITION_SAFE);
+    output.now += output.hold_ms;
+    IgnitionServer_Service(&server);
+    C(output.starts == 2);
+    IgnitionServer plain;
+    IgnitionTest_Output immediate = {.allow = true, .hold_ms = 200};
+    IgnitionServer_Init(&plain, acq, ctrl);
+    C(IgnitionServer_BindOutput(
+          &plain, (IgnitionOutputPort){&immediate, IgnitionTest_Now, IgnitionTest_Allowed,
+                                       IgnitionTest_Start, IgnitionTest_Stop, IgnitionTest_Running,
+                                       IgnitionTest_HoldMs}) == IGNITION_OUTPUT_OK);
+    C(IgnitionServer_SetKey(&plain, key) == IGNITION_KEY_OK);
+    C(IgnitionServer_SetSession(&plain, 7, true) == IGNITION_SESSION_OK);
+    reply = IgnitionTest_Exchange(&plain, 1, IGNITION_ARM, 2, 0, 1);
+    C(IgnitionTest_Exchange(&plain, 2, IGNITION_FIRE, 2, st_get32(reply.data + 4), 1).data[1] ==
+      IGNITION_FIRE_ACCEPTED);
+    C(immediate.starts == 1 && IgnitionTest_Running(&immediate) && !plain.pulse_pending);
+    G("combined auto-zero hold: one delayed pulse, cancel on DISARM/local/lease/session, "
+      "late FIRE rejected, immediate start when the hold is zero");
+}
+static void IgnitionTest_CheckFailedStart(void)
+{
+    IgnitionTest_Output output = {.allow = true, .fail_start = true};
+    IgnitionServer ignition;
+    IgnitionServer_Init(&ignition, acq, ctrl);
+    C(IgnitionServer_BindOutput(
+          &ignition,
+          (IgnitionOutputPort){&output, IgnitionTest_Now, IgnitionTest_Allowed, IgnitionTest_Start,
+                               IgnitionTest_Stop, IgnitionTest_Running, NULL}) == IGNITION_OUTPUT_OK);
+    C(IgnitionServer_SetKey(&ignition, key) == IGNITION_KEY_OK);
+    st_logger *logger = malloc(sizeof *logger);
+    C(logger);
+    st_logger_init(logger, (st_log_config){0}, (st_file_port){0});
+    st2_server server;
+    st2_server_init(&server, logger, (st2_nv_port){0}, st_ref_link_timing(), acq, ctrl, 0);
+    server.epoch = 7;
+    server.active = server.offered = true;
+    server.ignition = &ignition;
+    server.task = (StTask){ST_TASK_OUTPUT, ST_TASK_COMPLETED, 1, 0};
+    server.output_started = true;
+    uint8_t request[ST2_MAX], wire[ST2_MAX];
+    st2_measurement measurement = {0};
+    size_t n = IgnitionTest_Encode(IgnitionTest_MakeRequest(2, IGNITION_ARM, 1, 0, 1), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    IgnitionPacket reply = IgnitionTest_Decode(wire, IGNITION_REPLY_BYTES);
+    C(reply.data[1] == IGNITION_ARM_GRANTED && server.task.state == ST_TASK_STARTING);
+    C(!server.output_started);
+    n = IgnitionTest_Encode(IgnitionTest_MakeRequest(3, IGNITION_FIRE, 1, 2, 1), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    reply = IgnitionTest_Decode(wire, IGNITION_REPLY_BYTES);
+    C(reply.data[1] == IGNITION_FAILED && reply.data[2] == IGNITION_FAULT &&
+      reply.data[3] == IGNITION_REASON_OUTPUT && !output.starts);
+    st2_packet task = {.type = ST2_TASK_QUERY, .epoch = 7, .id = 4};
+    n = st2_encode(&task, request);
+    n = st2_server_receive(&server, request, n, measurement, 0, wire);
+    C(st2_decode(&task, wire, n) && task.type == ST2_TASK_REPLY);
+    C(task.data[0] == ST_TASK_FAILED && task.data[2] == IGNITION_FAULT && !task.data[3]);
+
+    output.fail_start = false;
+    n = IgnitionTest_Encode(IgnitionTest_MakeRequest(5, IGNITION_DISARM, 0, 0, 0), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    C(server.task.state == ST_TASK_FAILED);
+    n = IgnitionTest_Encode(IgnitionTest_MakeRequest(6, IGNITION_ARM, 1, 0, 1), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    n = IgnitionTest_Encode(IgnitionTest_MakeRequest(7, IGNITION_FIRE, 1, 6, 1), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    C(server.task.state == ST_TASK_RUNNING && server.output_started && IgnitionTest_Running(&output));
+    output.allow = false;
+    /* The first service to observe the fault runs inside the DISARM request. */
+    n = IgnitionTest_Encode(IgnitionTest_MakeRequest(8, IGNITION_DISARM, 0, 0, 0), request);
+    C(st2_server_receive(&server, request, n, measurement, 0, wire) == IGNITION_REPLY_BYTES);
+    reply = IgnitionTest_Decode(wire, IGNITION_REPLY_BYTES);
+    C(reply.data[1] == IGNITION_DISARMED && ignition.output_result == IGNITION_FAILED);
+    C(server.task.state == ST_TASK_FAILED && !IgnitionTest_Running(&output));
+    free(logger);
+    G("R8 output task distinguishes failed start and aborted pulse; DISARM preserves FAILED");
 }
 static void IgnitionTest_Transfer(IgnitionClient *client, IgnitionServer *server, uint32_t now)
 {
@@ -475,6 +671,37 @@ static void IgnitionTest_Transfer(IgnitionClient *client, IgnitionServer *server
         IgnitionClient_Receive(client, reply, IGNITION_REPLY_BYTES, now + 3u);
     C(!client->pending);
 }
+static void IgnitionTest_CheckRemoteRevocation(void)
+{
+    IgnitionTest_Output output = {.allow = true};
+    IgnitionServer server;
+    IgnitionServer_Init(&server, acq, ctrl);
+    C(IgnitionServer_BindOutput(
+          &server,
+          (IgnitionOutputPort){&output, IgnitionTest_Now, IgnitionTest_Allowed, IgnitionTest_Start,
+                               IgnitionTest_Stop, IgnitionTest_Running, NULL}) == IGNITION_OUTPUT_OK);
+    C(IgnitionServer_SetKey(&server, key) == IGNITION_KEY_OK);
+    C(IgnitionServer_SetSession(&server, 7, true) == IGNITION_SESSION_OK);
+    IgnitionClient client;
+    IgnitionTest_InitClient(&client);
+    for (unsigned i = 0; i < 2; i++)
+    {
+        output.allow = true;
+        output.now += 10u;
+        C(IgnitionClient_RequestArm(&client, 1, IGNITION_SIGNAL_PROFILE, output.now) ==
+          IGNITION_REQUEST_OK);
+        IgnitionTest_Transfer(&client, &server, output.now);
+        C(client.have_grant && client.state == IGNITION_ARMED);
+        output.allow = (i == 0);
+        output.now += output.allow ? IGNITION_ARM_MS : 10u;
+        C(IgnitionClient_Query(&client, false, 0, output.now) == IGNITION_REQUEST_OK);
+        IgnitionTest_Transfer(&client, &server, output.now);
+        C(client.have_reply && !client.have_grant && client.state == IGNITION_SAFE && !client.arm_id);
+        C(client.reason == (output.allow ? IGNITION_REASON_LEASE : IGNITION_REASON_LOCAL) &&
+          !output.starts);
+    }
+    G("R8 receives distinct authenticated reason codes for lease expiry and local revocation");
+}
 static void IgnitionTest_CheckLiveUi(const char *images)
 {
     IgnitionTest_Output output = {.allow = true};
@@ -483,7 +710,7 @@ static void IgnitionTest_CheckLiveUi(const char *images)
     C(IgnitionServer_BindOutput(
           &server,
           (IgnitionOutputPort){&output, IgnitionTest_Now, IgnitionTest_Allowed, IgnitionTest_Start,
-                               IgnitionTest_Stop, IgnitionTest_Running}) == IGNITION_OUTPUT_OK);
+                               IgnitionTest_Stop, IgnitionTest_Running, NULL}) == IGNITION_OUTPUT_OK);
     C(IgnitionServer_SetKey(&server, key) == IGNITION_KEY_OK);
     C(IgnitionServer_SetSession(&server, 7, true) == IGNITION_SESSION_OK);
     IgnitionClient ignition;
@@ -541,6 +768,9 @@ unsigned st_test_ignition(unsigned *out, const char *images)
     IgnitionTest_CheckClient();
     IgnitionTest_CheckConsoleUi();
     IgnitionTest_CheckBoundOutput();
+    IgnitionTest_CheckAutoZeroHold();
+    IgnitionTest_CheckFailedStart();
+    IgnitionTest_CheckRemoteRevocation();
     IgnitionTest_CheckLiveUi(images);
     *out += groups;
     return checks;

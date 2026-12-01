@@ -23,11 +23,9 @@ typedef struct
 {
     st_cal_binding binding;
     st_cal_policy policy;
-    st_ads_config adc_config;
-    bool configured;
-    bool auto_zero;
-} st_ref_sensor;
+} CardCalibrationProfile;
 st_ads_config st_ref_ads_config(bool reference_electrical_profile_accepted);
+CardCalibrationProfile Sensor_GetCardProfile(void);
 st_radio_config st_ref_radio_config(bool reference_gpio_spi_profile_accepted);
 st2_timing st_ref_link_timing(void);
 /* Shared project identity; built into both images, with no operator key entry.
@@ -38,12 +36,8 @@ const uint8_t *st_ref_ignition_key(void);
  * calibration callback so the first START after boot applies saved coefficients.
  * Does not start capture, initialize hardware, or bypass a calibration wizard. */
 bool st_ref_prepare_start(st_logger *, st2_cal_port, uint32_t epoch, bool source_confirmed,
-                          bool sensor_configured);
+                          bool have_card_calibration);
 
-/* Exact same reference clock/gains as logging; ACK_SENSOR_RATING is mandatory.
- * Unknown, duplicate, missing, overflowing keys or malformed lines reject all.
- * Defaults remain raw-only; this parser does not infer sensor identity/ratings. */
-bool st_ref_sensor_parse(st_ref_sensor *, const char *, size_t);
 bool st_ref_vdda_mv(uint16_t factory_code, uint32_t factory_mv, uint16_t raw, uint32_t *mv);
 bool st_ref_rate_ok(uint32_t edges, uint64_t elapsed_us);
 #endif

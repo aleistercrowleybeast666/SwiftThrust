@@ -172,17 +172,18 @@ void st_link_client_step(st_link_runtime *l, st2_client *c, uint32_t now, uint32
             if (Task_IsActive(&c->task))
                 c->task.state = ST_TASK_UNKNOWN;
         }
-        else if (ignition->have_reply && !ignition->pending)
+        else if (ignition->have_reply && !ignition->pending &&
+                 c->task.state != ST_TASK_COMPLETED && c->task.state != ST_TASK_FAILED)
         {
-            if (ignition->state == IGNITION_FIRING)
+            if (ignition->state == IGNITION_FAULT || ignition->result == IGNITION_FAILED ||
+                ignition->operation == IGNITION_OPERATION_REJECTED)
+                Task_CompleteOutput(&c->task, false);
+            else if (ignition->result == IGNITION_OUTPUT_ENDED)
+                Task_CompleteOutput(&c->task, true);
+            else if (ignition->state == IGNITION_FIRING)
                 c->task.state = ST_TASK_RUNNING;
-            if (ignition->state == IGNITION_LOCKOUT)
-                c->task.state = ST_TASK_COMPLETED;
-            if (ignition->state == IGNITION_SAFE && c->task.state == ST_TASK_STARTING)
-                c->task.state = ST_TASK_STOPPED;
-            if (ignition->operation == IGNITION_OPERATION_REJECTED)
-                c->task.state = ST_TASK_FAILED;
-            if (ignition->result == IGNITION_DISARMED && c->task.state != ST_TASK_COMPLETED)
+            else if (ignition->result == IGNITION_DISARMED ||
+                     (ignition->state == IGNITION_SAFE && c->task.state == ST_TASK_STARTING))
                 c->task.state = ST_TASK_STOPPED;
         }
     }

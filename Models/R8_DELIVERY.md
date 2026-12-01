@@ -1,4 +1,4 @@
-> 历史评审记录：本文中的旧ADC、时钟及引脚假设已由[2026-10-29双板硬件契约](REFERENCE_APPLICATION.md)替代；当前测试/交付见[R8硬件适配报告](R8_HARDWARE_ADAPTATION_20261029.md)。历史结果不代表当前固件或实板验证。
+> 历史评审记录：本文中的旧ADC、时钟及引脚假设已由[2026-10-29双板硬件契约](REFERENCE_APPLICATION.md)替代；当前测试/交付见[R8硬件适配报告](R8_HARDWARE_ADAPTATION_20261029.md)。历史结果不代表当前固件或实板验证。下面“真实输出默认关闭”是 2026-10-22 当时的状态。现行配置在 `Common/Inc/st_project_config.h`：硬件输出已启用，单次 1000 ms。
 
 # SwiftThrust R8 交付
 
@@ -42,7 +42,7 @@ ADC DMA、SDIO/FatFs所有权、STLOG001的512B头和32B原始记录、CAL0.BIN/
 
 R7无线与R8不兼容，须两端同时升级，不自动降级；保留已绑定UID和计数，禁止升级时全片擦除NV。日志仅在原保留区追加SZR1，旧导出器仍能按头36的有效零点读取；新导出器额外报告永久/本次零点。R7文档已标为历史。
 
-自动置零默认关闭；菜单开关只对当前上电有效，重启默认由SENSOR.CFG的可选AUTO_ZERO决定。它不改写永久标定文件。稳定窗口不能证明无载荷，操作员仍须确认；实际更换传感器须更新SENSOR_ID并重新标定。
+自动置零默认关闭；菜单开关只对当前上电有效，当前固件的重启默认值由 ST_AUTO_ZERO_DEFAULT 决定。它不改写永久标定文件。稳定窗口不能证明无载荷，操作员仍须确认；实际更换传感器须更新SENSOR_ID并重新标定。
 
 采集端重启后的旧任务结果不能凭空恢复，保守显示UNKNOWN；不会自动START或重放输出。采集任务可由明确STOP完成当前状态确认后再开始。缓存窗口外的旧事务返回OLD而非重新执行；危险动作未知时只查询或安全撤销。
 
@@ -109,7 +109,7 @@ R7无线与R8不兼容，须两端同时升级，不自动降级；保留已绑�
 - [Models/LORA_PROTOCOL_R8.md](../Models/LORA_PROTOCOL_R8.md)
 - [Models/R8_DELIVERY.md](../Models/R8_DELIVERY.md)
 - [Models/REFERENCE_APPLICATION.md](../Models/REFERENCE_APPLICATION.md)
-- [Models/SENSOR.CFG.example](../Models/SENSOR.CFG.example)
+- [当前四线标定使用说明](CALIBRATION.md)
 - [Models/build_reference.py](../Models/build_reference.py)
 - [Models/calibration_ui_preview.png](../Models/calibration_ui_preview.png)
 - [Models/calibration_ui_preview_en.png](../Models/calibration_ui_preview_en.png)

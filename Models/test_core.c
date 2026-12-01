@@ -506,7 +506,7 @@ static void test_protocol_ui(const char *images)
         ui.top = i == 7 ? ST_UI_STATUS_QUALITY : 0u;
         ui.mode = ST_TASK_CAPTURE;
         if (i == 7)
-            ui.selection = ST_UI_STATUS_RECONNECT;
+            ui.selection = ST_UI_STATUS_LANGUAGE;
         st_ui2_render(&ui, &active, (st_voltage_view){.kind = ST_V_MEASURED, .mv = 4222}, 9200,
                       &model);
         for (unsigned row = 0; row < 4; row++)

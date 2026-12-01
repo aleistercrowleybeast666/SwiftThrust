@@ -1,8 +1,13 @@
 #include "st_ui.h"
 #include <string.h>
+static bool ui_chinese = ST_UI_CHINESE != 0;
 const char *Ui_Text(const char *chinese, const char *english)
 {
-    return ST_UI_CHINESE ? chinese : english;
+    return ui_chinese ? chinese : english;
+}
+void Ui_ToggleLanguage(void)
+{
+    ui_chinese = !ui_chinese;
 }
 void st_ui_init(st_ui *ui)
 {

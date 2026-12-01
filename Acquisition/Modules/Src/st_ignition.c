@@ -218,6 +218,7 @@ IgnitionSessionResult IgnitionServer_SetSession(IgnitionServer *server, uint32_t
         return IGNITION_SESSION_INVALID;
     if (active && epoch == server->epoch)
         return IGNITION_SESSION_OK;
+    server->pulse_pending = false;
     if (server->output_bound)
     {
         IgnitionOutputResult stopped = server->output.stop(server->output.ctx);
@@ -232,6 +233,9 @@ IgnitionSessionResult IgnitionServer_SetSession(IgnitionServer *server, uint32_t
     server->query_cached = false;
     server->query_count = server->query_next = 0;
     server->last_command = server->last_query = 0;
+    server->revoked_arm_id = 0;
+    server->revoked_reason = IGNITION_REASON_NONE;
+    server->output_result = IGNITION_NOT_SEEN;
     memset(server->commands, 0, sizeof server->commands);
     if (!active)
         return IGNITION_SESSION_OK;
@@ -280,20 +284,96 @@ IgnitionOutputResult IgnitionServer_BindOutput(IgnitionServer *server, IgnitionO
     server->output = port;
     server->output_bound = true;
     server->state = IGNITION_SAFE;
+    server->output_result = IGNITION_NOT_SEEN;
     return IGNITION_OUTPUT_OK;
+}
+static void IgnitionServer_RevokeArm(IgnitionServer *server, uint32_t arm_id, uint8_t reason)
+{
+    server->state = IGNITION_SAFE;
+    server->reason = reason;
+    server->revoked_arm_id = arm_id;
+    server->revoked_reason = reason;
+    server->arm_id = 0;
+    IgnitionCommandCache *arm = &server->commands[IGNITION_ARM - 1u];
+    if (arm->valid && arm->id == arm_id)
+        (void)IgnitionServer_MakeReply(server, arm_id, IGNITION_COMMAND_REPLY, IGNITION_REJECTED,
+                                       arm->reply);
+}
+static void IgnitionServer_RewriteFire(IgnitionServer *server, uint8_t result)
+{
+    server->output_result = result;
+    IgnitionCommandCache *fire = &server->commands[IGNITION_FIRE - 1u];
+    if (fire->valid)
+        (void)IgnitionServer_MakeReply(server, fire->id, IGNITION_COMMAND_REPLY, result, fire->reply);
+}
+static void IgnitionServer_CancelPending(IgnitionServer *server, uint8_t reason)
+{
+    server->pulse_pending = false;
+    uint32_t arm_id = 0;
+    IgnitionCommandCache *fire = &server->commands[IGNITION_FIRE - 1u];
+    if (fire->valid)
+        arm_id = st_get32(fire->request + 2);
+    if (server->state == IGNITION_ARMED)
+        IgnitionServer_RevokeArm(server, arm_id, reason);
+    else
+        server->reason = reason;
+    IgnitionServer_RewriteFire(server, IGNITION_FAILED);
 }
 void IgnitionServer_Service(IgnitionServer *server)
 {
     if (!server || !server->output_bound)
         return;
     uint32_t now = server->output.now_ms(server->output.ctx);
-    if (server->state == IGNITION_ARMED &&
-        ((int32_t)(now - server->deadline_ms) >= 0 ||
-         !server->output.allowed(server->output.ctx, server->mode)))
+    if (server->pulse_pending)
     {
-        server->state = IGNITION_SAFE;
-        server->reason = IGNITION_REASON_LEASE;
-        server->arm_id = 0;
+        bool armed = server->state == IGNITION_ARMED;
+        bool local_fault = armed && !server->output.allowed(server->output.ctx, server->mode);
+        bool lease = armed && (int32_t)(now - server->deadline_ms) >= 0;
+        bool due = armed && (int32_t)(now - server->pulse_at_ms) >= 0;
+        if (!armed || local_fault || lease)
+            IgnitionServer_CancelPending(server, !armed ? IGNITION_REASON_STATE
+                                            : local_fault ? IGNITION_REASON_LOCAL
+                                                          : IGNITION_REASON_LEASE);
+        else if (due)
+        {
+            /* Authorization was consumed at FIRE. The pin stays low until this point. */
+            server->pulse_pending = false;
+            server->state = IGNITION_LOCKOUT;
+            IgnitionOutputResult result =
+                server->output.start(server->output.ctx, server->output.now_ms, server->deadline_ms);
+            if (result == IGNITION_OUTPUT_EXPIRED)
+            {
+                uint32_t arm_id = 0;
+                IgnitionCommandCache *fire = &server->commands[IGNITION_FIRE - 1u];
+                if (fire->valid)
+                    arm_id = st_get32(fire->request + 2);
+                IgnitionServer_RevokeArm(server, arm_id, IGNITION_REASON_LEASE);
+                IgnitionServer_RewriteFire(server, IGNITION_FAILED);
+            }
+            else if (result == IGNITION_OUTPUT_OK)
+            {
+                server->deadline_ms =
+                    server->output.now_ms(server->output.ctx) + IGNITION_PULSE_MS + 1u;
+                server->state = IGNITION_FIRING;
+                server->output_result = IGNITION_FIRE_ACCEPTED;
+            }
+            else
+            {
+                (void)server->output.stop(server->output.ctx);
+                server->state = IGNITION_FAULT;
+                server->reason = IGNITION_REASON_OUTPUT;
+                IgnitionServer_RewriteFire(server, IGNITION_FAILED);
+            }
+        }
+        else
+            return;
+    }
+    if (server->state == IGNITION_ARMED)
+    {
+        bool local_fault = !server->output.allowed(server->output.ctx, server->mode);
+        if (local_fault || (int32_t)(now - server->deadline_ms) >= 0)
+            IgnitionServer_RevokeArm(server, server->arm_id,
+                                     local_fault ? IGNITION_REASON_LOCAL : IGNITION_REASON_LEASE);
     }
     if (server->state == IGNITION_FIRING)
     {
@@ -303,64 +383,103 @@ void IgnitionServer_Service(IgnitionServer *server)
         if (ended || local_fault || overdue)
         {
             IgnitionOutputResult result = server->output.stop(server->output.ctx);
+            bool completed = ended && !local_fault && result == IGNITION_OUTPUT_OK;
+            server->output_result = completed ? IGNITION_OUTPUT_ENDED : IGNITION_FAILED;
             server->state = result == IGNITION_OUTPUT_OK ? IGNITION_LOCKOUT : IGNITION_FAULT;
-            server->reason = result != IGNITION_OUTPUT_OK
-                                 ? IGNITION_REASON_OUTPUT
-                                 : (local_fault ? IGNITION_REASON_LOCAL : IGNITION_REASON_NONE);
+            server->reason = completed ? IGNITION_REASON_NONE : IGNITION_REASON_OUTPUT;
+            if (local_fault && result == IGNITION_OUTPUT_OK)
+                server->reason = IGNITION_REASON_LOCAL;
             server->arm_id = 0;
             IgnitionCommandCache *fire = &server->commands[IGNITION_FIRE - 1u];
             if (fire->valid)
                 (void)IgnitionServer_MakeReply(server, fire->id, IGNITION_COMMAND_REPLY,
-                                               result == IGNITION_OUTPUT_OK && !local_fault
-                                                   ? IGNITION_OUTPUT_ENDED
-                                                   : IGNITION_FAILED,
-                                               fire->reply);
+                                               server->output_result, fire->reply);
         }
     }
 }
 static uint8_t IgnitionServer_Execute(IgnitionServer *server, const IgnitionPacket *request)
 {
     uint8_t action = request->data[0], mode = request->data[1];
+    uint32_t requested_arm = st_get32(request->data + 2);
     if (!server->output_bound)
         return action == IGNITION_DISARM ? IGNITION_FAILED : IGNITION_REJECTED;
     server->reason = IGNITION_REASON_NONE;
     if (action == IGNITION_DISARM)
     {
+        bool pending = server->pulse_pending;
+        server->pulse_pending = false;
         IgnitionOutputResult result = server->output.stop(server->output.ctx);
         server->arm_id = 0;
         server->state = result == IGNITION_OUTPUT_OK ? IGNITION_SAFE : IGNITION_FAULT;
         server->reason =
             result == IGNITION_OUTPUT_OK ? IGNITION_REASON_NONE : IGNITION_REASON_OUTPUT;
+        if (pending)
+        {
+            server->reason = IGNITION_REASON_STATE;
+            IgnitionServer_RewriteFire(server, IGNITION_FAILED);
+            if (result == IGNITION_OUTPUT_OK)
+                server->reason = IGNITION_REASON_NONE;
+        }
         return result == IGNITION_OUTPUT_OK ? IGNITION_DISARMED : IGNITION_FAILED;
     }
     if (st_get16(request->data + 6) != IGNITION_SIGNAL_PROFILE)
         server->reason = IGNITION_REASON_PROFILE;
+    else if (action == IGNITION_FIRE && mode == server->mode &&
+             requested_arm == server->revoked_arm_id)
+        server->reason = server->revoked_reason;
     else if (!server->output.allowed(server->output.ctx, mode))
         server->reason = IGNITION_REASON_LOCAL;
     else if (action == IGNITION_ARM && server->state == IGNITION_SAFE)
     {
         server->mode = mode;
         server->arm_id = request->id; /* Unique within the durable, authenticated epoch. */
+        server->revoked_arm_id = 0;
+        server->output_result = IGNITION_NOT_SEEN;
         server->deadline_ms = server->output.now_ms(server->output.ctx) + IGNITION_ARM_MS;
         server->state = IGNITION_ARMED;
         return IGNITION_ARM_GRANTED;
     }
     else if (action == IGNITION_FIRE && server->state == IGNITION_ARMED && mode == server->mode &&
-             st_get32(request->data + 2) == server->arm_id)
+             requested_arm == server->arm_id)
     {
         /* Consume authorization before touching the peripheral; never restart on retry. */
         server->arm_id = 0;
+        uint32_t now = server->output.now_ms(server->output.ctx);
+        uint32_t hold = server->output.hold_ms ? server->output.hold_ms(server->output.ctx, mode) : 0;
+        if (hold != 0)
+        {
+            uint32_t pulse_at = now + hold;
+            /* The delayed start must still clear the same 1 ms peripheral guard. */
+            if ((int32_t)(server->deadline_ms - pulse_at) <= (int32_t)ST_OUTPUT_START_GUARD_MS)
+            {
+                IgnitionServer_RevokeArm(server, requested_arm, IGNITION_REASON_LEASE);
+                return IGNITION_REJECTED;
+            }
+            server->pulse_pending = true;
+            server->pulse_at_ms = pulse_at;
+            server->output_result = IGNITION_FIRE_ACCEPTED;
+            return IGNITION_FIRE_ACCEPTED;
+        }
         server->state = IGNITION_LOCKOUT;
-        if (server->output.start(server->output.ctx) == IGNITION_OUTPUT_OK)
+        IgnitionOutputResult result = server->output.start(server->output.ctx, server->output.now_ms,
+                                                           server->deadline_ms);
+        if (result == IGNITION_OUTPUT_EXPIRED)
+        {
+            IgnitionServer_RevokeArm(server, requested_arm, IGNITION_REASON_LEASE);
+            return IGNITION_REJECTED;
+        }
+        if (result == IGNITION_OUTPUT_OK)
         {
             server->deadline_ms =
                 server->output.now_ms(server->output.ctx) + IGNITION_PULSE_MS + 1u;
             server->state = IGNITION_FIRING;
+            server->output_result = IGNITION_FIRE_ACCEPTED;
             return IGNITION_FIRE_ACCEPTED;
         }
         (void)server->output.stop(server->output.ctx);
         server->state = IGNITION_FAULT;
         server->reason = IGNITION_REASON_OUTPUT;
+        server->output_result = IGNITION_FAILED;
         return IGNITION_FAILED;
     }
     else

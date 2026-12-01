@@ -16,7 +16,7 @@ void st_cal_endpoint_init(st_cal_endpoint *e, st_cal_service *s, st_logger *l)
 {
     *e = (st_cal_endpoint){.service = s, .logger = l, .last_ok = true};
     st_cal_input_init(&e->input);
-    e->auto_zero = ST_AUTO_ZERO_DEFAULT != 0;
+    e->auto_zero = s->save_scale ? s->scale.auto_zero : ST_AUTO_ZERO_DEFAULT != 0;
     e->input.observer_ctx = e;
     e->input.observer_active = Zero_IsActive;
     e->input.observer_feed = Zero_Feed;
@@ -34,6 +34,25 @@ void st_cal_endpoint_step(st_cal_endpoint *e)
 static bool request(void *ctx, const uint8_t p[14])
 {
     st_cal_endpoint *e = ctx;
+    if (p[0] == ST_SCALE_READ || p[0] == ST_SCALE_WRITE)
+    {
+        st_cal_control_port control = st_cal_service_port(e->service);
+        StScaleConfig config = {.nominal = (p[1] & 1u) != 0, .unit = (StRangeUnit)p[2],
+                                .range_milli = st_get32(p + 3), .sensitivity_uv_v = (int16_t)st_get16(p + 7)};
+        bool changed = config.nominal != e->service->scale.nominal ||
+                       config.range_milli != e->service->scale.range_milli ||
+                       config.sensitivity_uv_v != e->service->scale.sensitivity_uv_v ||
+                       config.unit != e->service->scale.unit;
+        bool writing = p[0] == ST_SCALE_WRITE;
+        bool valid = writing ? p[1] <= 1 && !memcmp(p + 9, (uint8_t[5]){0}, 5) &&
+                               e->zero.state != ST_ZERO_COLLECTING
+                             : !memcmp(p + 1, (uint8_t[13]){0}, 13);
+        e->last_ok = valid &&
+                     control.scale_config(control.ctx, writing ? &config : NULL) == ST_SCALE_REQUEST_OK;
+        if (e->last_ok && changed && p[0] == ST_SCALE_WRITE)
+            e->zero.state = ST_ZERO_IDLE;
+        return e->last_ok;
+    }
     if (p[0] >= 7)
     {
         if (e->logger->state != ST_IDLE || e->logger->inflight ||
@@ -42,6 +61,16 @@ static bool request(void *ctx, const uint8_t p[14])
             return false;
         if (p[0] == 8 && p[1] <= 1)
         {
+            if (e->service->setup_error)
+                return false;
+            if (e->service->save_scale && e->auto_zero != (p[1] != 0))
+            {
+                StScaleConfig next = e->service->scale;
+                next.auto_zero = p[1] != 0;
+                if (!e->service->save_scale(e->service->ctx, next))
+                    return false;
+                e->service->scale = next;
+            }
             e->auto_zero = p[1] != 0;
             return true;
         }
@@ -61,6 +90,8 @@ static bool request(void *ctx, const uint8_t p[14])
     e->last_ok =
         p[0] <= ST_CAL_ACTION_REFERENCE_CLEAR &&
         port.request(port.ctx, (st_cal_action)p[0], p[0] == ST_CAL_ACTION_REFERENCE ? &r : NULL);
+    if (e->last_ok && p[0] == ST_CAL_ACTION_SAVE)
+        e->zero = (StSessionZero){0}; /* A new calibration may belong to a different sensor. */
     st_cal_endpoint_step(e);
     return e->last_ok;
 }
@@ -88,12 +119,8 @@ static bool prepare(void *ctx)
     st_cal_endpoint *e = ctx;
     if (locked(e))
         return false;
-    if (e->service->current)
-        (void)st_cal_apply_logger(e->service->active, *e->service->current, e->logger);
     if (!e->start_prepared)
     {
-        if (e->logger->config.session_zero_valid)
-            e->logger->config.zero_raw = e->logger->config.calibration_zero_raw;
         e->logger->config.session_zero_valid = false;
         e->start_prepared = true;
         if (e->auto_zero)
@@ -110,6 +137,26 @@ static bool prepare(void *ctx)
     }
     if (e->auto_zero && e->zero.state != ST_ZERO_READY)
         return false;
+    if (e->service->setup_error)
+        return false;
+    st_log_config *cfg = &e->logger->config;
+    if (e->service->scale.nominal)
+    {
+        cfg->calibration_valid = false;
+        if (e->zero.state != ST_ZERO_READY || !e->service->current ||
+            !e->service->current->card_managed || !Scale_MatchesLogger(*e->service->current, cfg))
+            return false;
+        cfg->nano_newtons_per_count = Scale_GetNominalSlope(e->service->scale);
+        if (!cfg->nano_newtons_per_count)
+            return false;
+        cfg->zero_raw = e->zero.mean;
+        cfg->wire_count = e->service->current->wire_count;
+        cfg->profile_id = UINT32_C(0x4e4f4d31); /* NOM1 */
+        cfg->profile_version = 1;
+        cfg->calibration_valid = true;
+    }
+    else if (e->service->current)
+        (void)st_cal_apply_logger(e->service->active, *e->service->current, e->logger);
     if (e->zero.state == ST_ZERO_READY && SessionZero_Apply(&e->zero, e->logger) != ST_ZERO_OK)
         return false;
     return e->logger->state == ST_IDLE && !e->logger->inflight &&

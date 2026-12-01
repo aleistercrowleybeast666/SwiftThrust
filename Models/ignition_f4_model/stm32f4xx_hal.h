@@ -10,7 +10,7 @@ typedef struct { uint32_t Pin, Mode, Pull, Speed, Alternate; } GPIO_InitTypeDef;
 typedef struct { uint32_t APB1CLKDivider; } RCC_ClkInitTypeDef;
 extern TIM_TypeDef pulse_model_timer;
 extern GPIO_TypeDef pulse_model_gpio;
-#define TIM2 (&pulse_model_timer)
+#define TIM2 (PulseModel_GetTimer())
 #define GPIOA (&pulse_model_gpio)
 #define TIM_CR1_CEN 0x01u
 #define TIM_CR1_OPM 0x08u
@@ -34,6 +34,11 @@ extern GPIO_TypeDef pulse_model_gpio;
 #define __HAL_RCC_TIM2_CLK_ENABLE() ((void)0)
 #define __HAL_RCC_TIM2_FORCE_RESET() PulseModel_Reset()
 #define __HAL_RCC_TIM2_RELEASE_RESET() ((void)0)
+#define __DSB() ((void)0)
+uint32_t __get_PRIMASK(void);
+void __disable_irq(void);
+void __set_PRIMASK(uint32_t);
+TIM_TypeDef *PulseModel_GetTimer(void);
 void PulseModel_Reset(void);
 void HAL_GPIO_WritePin(GPIO_TypeDef *,uint32_t,uint32_t);
 void HAL_GPIO_Init(GPIO_TypeDef *,const GPIO_InitTypeDef *);

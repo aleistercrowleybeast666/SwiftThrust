@@ -56,6 +56,11 @@ enum
     ST2_TF_OPEN,
     ST2_TF_FAULT
 };
+enum
+{
+    ST2_TF_MOUNT_FAILED = 1u << 4,
+    ST2_TF_CARD_ABSENT = 1u << 5
+};
 typedef struct
 {
     uint8_t type, flags, section, fragment, count, data[16], uid[12], peer[12], tag[16];
@@ -86,9 +91,17 @@ typedef struct
 bool st2_timing_valid(st2_timing);
 typedef struct
 {
+    uint32_t rate_millihz;
+    uint16_t age_ms;
+    bool clock_verified;
+} StLinkAdcTelemetry;
+typedef struct
+{
     uint8_t tf;
     bool voltage_fresh, adc_fresh, quality_problem;
     uint16_t mv;
+    const StLinkAdcTelemetry *adc; /* Optional live sample status for the diagnostic snapshot. */
+    uint8_t tf_detail;
 } st2_measurement;
 /* Calibration callbacks run in one serialized foreground volume owner, never
  * RF/ADC ISR. request may do bounded synchronous FatFs IO while capture is IDLE.
@@ -187,7 +200,7 @@ typedef struct
     uint32_t cal_received_ms;
     uint64_t counter;
     uint32_t epoch, received_ms, last_send_ms, started_ms, retry_jitter_ms;
-    uint32_t status_sequence, next_command, pair_id;
+    uint32_t status_sequence, next_command, pair_id, link_generation;
     uint16_t mv;
     StTask task;
     uint8_t remote_task, remote_mode, errors;

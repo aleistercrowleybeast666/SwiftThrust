@@ -1,6 +1,6 @@
 # SwiftThrust R8 完整无线协议与操作流程
 
-2026-10-22。以 `st_frame.c`、`st_link2.c`、`st_ignition.c` 和两端 ReferenceApp 源码为准。R7 文档仅作历史资料。尚未烧录或实物验收。
+初版为 2026-10-22。协议以 `st_frame.c`、`st_link2.c`、`st_ignition.c` 和两端 ReferenceApp 源码为准。R7 文档是历史资料，实板验证记录见下文。
 
 ## 1. 配置与身份
 
@@ -73,9 +73,13 @@
 
 恢复尚未完成时遥控禁止新START、置零、标定和ARM确认，STOP仍可表达中止意图。旧STATUS序号在重连期间也不能刷新状态；若迟到握手给出的事务高水位过旧，恢复查询得到OLD/CONFLICT后重新握手，不逐个试探旧ID。
 
+遥控端重连时作废上次的遥测和查询缓存，链路恢复后清除菜单上的旧提示。恢复查询确认记录器空闲且 TF 就绪时，即使上一笔纯采集结果未知，也可以由用户明确确认开始一笔新的纯采集。未解决的 STOP 仍阻止新 START。
+
 采集端重启后旧Session不再有效，需要新Session。此前有历史时任务为UNKNOWN；无法证明原操作结果，不自动START或FIRE。采集模式可由明确STOP完成安全收尾/状态确认后开始新任务。输出结果UNKNOWN不得自动重放。
 
 普通请求在TX_DONE后开始500ms回复等待（加0～250ms抖动），每轮最多4次，整个普通事务120秒封顶；标定四片视图额外留三片空中时间。FIRE最多上空一次，丢失回复转UNKNOWN，通过新QUERY查询原ID，不能重发FIRE来试探。DISARM可以抢占未完成的输出请求。
+
+只读诊断 QUERY/1 和传感器 QUERY/4 用尽重试次数并等满最后的回复窗口后即报告超时。QUERY/1 的窗口额外留一片空中时间。传感器快照不可用时回复状态拒绝。
 
 接收方缓存最近8个基础事务的原始请求、结果和查询快照；相同ID相同内容读取缓存，不再执行。相同ID不同内容返回CONFLICT，更老且已离开缓存窗口的ID返回OLD，仍不执行。查询、置零、标定共用高水位；迟到回复必须匹配当前Session、请求类型和ID。输出侧另外保留ARM/FIRE/DISARM各自结果，记录有限输出终态。
 
@@ -89,11 +93,11 @@ STATUS flags：bits0～2为logger（IDLE0/STARTING1/CAPTURING2/STOPPING3/FAULT4�
 
 RESULT result_state：低3位ACCEPTED0、STATE_REJECT1、EPOCH_REJECT2（实际错误会话直接丢弃）、OLD3、CONFLICT4、COMPLETED5、FAILED6；bits3～5为logger，bits6～7为TF。START完成须实际CAPTURING且TF OPEN；STOP完成须IDLE且文件已关闭。ACCEPTED只表示已接收并开始处理。
 
-诊断DATA/1冻结23B：rate_millihz:u32@0、last_sequence:u32@4、durable_sequence:u32@8、dropped:u32@12、errors:u32@16、ADC_age_ms:u16@20、flags:u8@22。flags bits0～3为have_sample/have_durable/clock_verified/simulated。fragment10包含前16B，fragment11包含后7B。状态菜单的“质量”或“ADC”短按发QUERY/1，ADC行可显示该次查询快照；它不覆盖质量行。统计不是当前实时推力流。
+诊断DATA/1冻结23B：rate_millihz:u32@0、last_sequence:u32@4、durable_sequence:u32@8、dropped:u32@12、errors:u32@16、ADC_age_ms:u16@20、flags:u8@22。flags bits0～3为have_sample/have_durable/clock_verified/simulated，bit4 表示 TF 挂载失败，bit5 表示未插卡。fragment10包含前16B，fragment11包含后7B。正式应用用当前 ADC 实测速率和最近有效样本的年龄填充诊断，即使记录器空闲也可查询。年龄 `0xFFFF` 表示不可用。状态菜单短按 ADC 或质量行发 QUERY/1，分别显示速率、样本年龄以及丢样数和采集错误数。传感器行短按发 QUERY/4，显示置零状态和自动置零开关。
 
 ## 5. 完整标定与本次置零
 
-继续只支持一组当前传感器。`SENSOR.CFG`是操作者确认的传感器/ADC配置，`CAL0.BIN`、`CAL1.BIN`是原有交替提交的永久标定文件。启动自动读取，绑定不匹配拒绝套用；更换传感器必须更新SENSOR_ID并重新完整标定，软件不能自行识别物理更换。
+开机读取当前 TF 卡的 CAL0.BIN、CAL1.BIN。空卡可直接建立四线两点标定；换传感器后重新标定。ADC 配置和卡上标定的匹配与升级规则见 [标定说明](CALIBRATION.md)。
 
 COMMAND/3 action为BEGIN0、ZERO1、REFERENCE2、LOAD3、SAVE4、CANCEL5、REFERENCE_CLEAR6。只有REFERENCE后13B非零：unit g0/kg1/N2，milli_units为对应单位的千分之一；质量gravity显式给出，菜单采用9806650µm/s²，N的gravity为0。SAVE只有经TF同步、提交和读回验证后才确认持久化。
 
@@ -109,13 +113,15 @@ DATA/2的fragment30～33按顺序对应冻结64B视图的四段，可乱序重�
 | 44 | u8 | unit |
 | 45 | u64 | milli_units |
 | 53 | u32 | gravity_um_s2 |
-| 57 | 7B | 保留0 |
+| 57 | 7B | 普通标定视图保留 0。测力配置视图使用此区域。 |
 
-标定state 0～8为INACTIVE/ZERO_READY/ZERO_COLLECT/LOAD_READY/LOAD_COLLECT/REVIEW/COMMITTED/CANCELLED/FAILED；error 0～15为OK/CONFIG/BUSY/REFERENCE/ADC/SEQUENCE/CLOCK/TIMEOUT/UNSTABLE/SPAN/CONFLICT/STORAGE_UNBOUND/STORAGE_ERROR/ZERO_EXPIRED/COEFFICIENT/LINK。flags bits0～4为configured/storage_bound/idle/simulated/have_reference。完整四片匹配才更新视图，旧的“已保存”不会完成新的SAVE。120秒过期只取消未提交草稿。
+标定state 0～8为INACTIVE/ZERO_READY/ZERO_COLLECT/LOAD_READY/LOAD_COLLECT/REVIEW/COMMITTED/CANCELLED/FAILED；error 0～15为OK/CONFIG/BUSY/REFERENCE/ADC/SEQUENCE/CLOCK/TIMEOUT/UNSTABLE/SPAN/CONFLICT/STORAGE_UNBOUND/STORAGE_ERROR/ZERO_EXPIRED/COEFFICIENT/LINK。error 16 保留给旧固件的 CONFIG_FILE_MISSING；新采集端使用卡上两点标定，旧端返回 16 时遥控器提示更新采集端。error 17 和 18 分别为 TF_MOUNT_FAILED、TF_ABSENT。flags bits0～4为configured/storage_bound/idle/simulated/have_reference。完整四片匹配才更新视图，旧的“已保存”不会完成新的SAVE。120秒过期只取消未提交草稿。
 
 独立“置零”COMMAND/4 action7仅采集本次稳定窗口，不重写永久标定；DATA/4 zero_state 0/1/2/3为IDLE/COLLECTING/READY/FAILED。窗口默认512样本、5秒超时、检查CRC/状态/饱和、连续序号、单调时间和原始码跨度，失败不可用于START。无载荷必须由操作者确认，稳定不等于无载荷。
 
-自动置零开启时，START先取得新的稳定窗口，再创建TF记录；不会采集中持续追零。关闭时可使用手动建立的本次零点，否则使用永久标定。自动置零默认关闭；`SENSOR.CFG`可选 `AUTO_ZERO=0/1`作为启动默认值，菜单开关仅影响本次上电，避免为设置开关改写永久标定文件。
+测力配置使用同一事务的 action 9 保存、action 10 查询。保存命令中偏移 1 为方法（0 两点，1 标称），2 为量程单位（0 N，1 kN，2 kgf，3 gf），3–6 为千分之一量程单位的 u32，7–8 为有符号灵敏度 i16（µV/V），9–13 留零。查询命令的偏移 1–13 均为零。配置视图中，字节 57 的 bit7 表示支持配置，bit0 表示当前方法，bit1–2 表示量程单位，bit3 表示自动置零；字节 58–61 与 62–63 分别返回量程与灵敏度。多字节值采用小端序。
+
+自动置零开启时，开始采集前取一个新的稳定窗口。关闭时可使用手动建立的会话零点。两点法还可以使用卡上的永久零点；标称法需要有效的会话零点。卡上没有设置记录时使用固件的自动置零初值，手动修改后保存到 NOM0.BIN/NOM1.BIN，重启时恢复。
 
 原始数据不变，永久斜率不变。STLOG001仍为512B头、32B原始记录；有效零点仍位于头36，斜率仍位于40。仅在本次置零有效时使用原保留区：`SZR1`@60、永久zero:i32@64、本次zero:i32@68、samples:u32@72、time_us:u64@76，84～507仍保留0；头CRC范围不变。旧导出器忽略保留区仍能按有效零点换算；新导出器额外报告session_zero元数据。CAL0/1二进制格式与NV分区不变。
 
@@ -129,17 +135,25 @@ ARM表示限时准备，FIRE表示消耗该许可并请求一次MCU控制动作�
 
 result 0～11为REJECTED/ARM_GRANTED/FIRE_ACCEPTED/OUTPUT_ENDED/DISARMED/FAILED/NOT_SEEN/OLD_ID/CONFLICT/EXPIRED保留/RESULT_UNKNOWN/SNAPSHOT。state 0～6为DISABLED/SAFE/ARMED/FIRING/LOCKOUT/FAULT/BOOT_LOCKOUT保留。reason 0～6为NONE/UNBOUND/STATE/LEASE/PROFILE/LOCAL/OUTPUT，16为HISTORY。
 
+准备许可到达 10 秒期限时，采集端撤销许可并记录 `reason=3`（`LEASE`）。定时器使能前会再次检查截止时刻，并为毫秒计时和寄存器写入留出最后 1 毫秒。准备期间发现电压、射频驱动、记录等本地条件失效时，撤销许可并记录 `reason=5`（`LOCAL`）。输出要求当前会话收到过遥控端状态回执，且最近一次回执的年龄小于 7 秒。回执过期按 `LOCAL` 处理。本地条件和许可同时失效时优先报告 `LOCAL`。
+
+遥控端通过现有的认证命令结果 `RESULT/0x20` 或输出状态快照 `DATA/0x20` 读取撤销原因。仍在缓存的对应准备请求重试时会收到带撤销原因的拒绝。本会话再次授予许可前，上一笔已撤销许可的迟到请求也会收到对应的撤销原因。遥控串口 `STATUS` 在收到认证回复后显示 `IGN REMOTE STATE … REASON … AGE_MS …`，其中 `AGE_MS` 是该回复的年龄。
+
 详情known/pass bits0～12为物理许可、硬件禁止/急停、点火电源、外部反馈、自主截止、输出配置、项目校验、故障条件、记录关联、ADC、TF、配置互斥、射频时序依据；pass只能是known子集。capability bit0仅输出、bit1组合。未接入的外部量保持UNKNOWN，ignition_mV=FFFF。
 
-**2026-10-23项目配置已绑定真实输出**：用户确认纯阻性负载、约1秒，沿用此前典型1A/不超过2A约束。`ST_OUTPUT_HARDWARE_ENABLED=1`、`ST_OUTPUT_SAFETY_REVIEWED=1`、`ST_OUTPUT_REAL_DURATION_MS=1000`、profile为1；REVIEWED表示本次配置、代码和CAD接线审查，不代表实板资格测试。PA0初始化和故障路径保持低，TIM2自主结束脉冲。仍需独立ARM/FIRE确认和本地互锁；未接入的物理许可、外部反馈及负载电压继续显示UNKNOWN。没有执行烧录或接通负载。
+**2026-10-23项目配置已绑定真实输出**：用户确认纯阻性负载、约1秒，沿用此前典型1A/不超过2A约束。`ST_OUTPUT_HARDWARE_ENABLED=1`、`ST_OUTPUT_SAFETY_REVIEWED=1`、`ST_OUTPUT_REAL_DURATION_MS=1000`、profile为1；REVIEWED表示本次配置、代码和CAD接线审查，不代表实板资格测试。PA0初始化和故障路径保持低，TIM2自主结束脉冲。仍需独立ARM/FIRE确认和本地互锁；未接入的物理许可、外部反馈及负载电压继续显示UNKNOWN。
 
-绑定输出时，ARM许可10秒且不产生输出；第二次独立确认后FIRE才执行一次；动作结束为OUTPUT_ENDED/COMPLETED。主循环、返回菜单、重试、重连和重启都不产生第二次FIRE。组合模式的输出自然结束后，采集继续。组合STOP在采集端单一请求内撤销授权、截止输出、停止采集并完成TF收尾；不依赖另一包DISARM才变安全。输出菜单没有STOP按钮，安全截止接口和故障处理仍存在。
+2026-11-30 采集端已烧回正式版，串口为 `MCU SIGNAL LOW`。负载断开时，万用表确认 PA0 对地能在约 3.3 V 与 0 V 之间变化。那次测的是 GPIO 电平，不是菜单 ARM/FIRE 触发的 1000 ms TIM2 单脉冲。正式单脉冲尚未在板上走过。1 A / 2 A 仍是外部负载的选型约束，固件不测量电流。
+
+绑定输出时，ARM 许可为 10 秒，准备期间输出保持低电平。第二次独立确认在有效期内才可消费一次许可。输出自然结束报告 `OUTPUT_ENDED`，仅输出任务记为 `COMPLETED`。故障中止报告 `FAILED`，解除输出锁定后仍保留失败任务结果。组合模式的采样按采集任务独立运行。主循环、返回菜单、重试、重连和重启都不产生第二次 FIRE。采集加点火且自动置零开启时，FIRE 接受后输出仍保持低电平，再等待当前 512 样本置零窗口（按实测采样率向上取整，不超过 5 秒；尚无实测速率时用标称速率）加上 `ST_OUTPUT_AUTO_ZERO_MARGIN_MS`（80 ms）才启动脉冲；仅点火，或组合但自动置零关闭，仍立即启动。这段等待里若解除、停止采样、会话变化、本地条件失效或许可到期，本次脉冲取消，不会事后补发。
+
+仅点火页没有“停止”，这是有意设计。真实点火的启动时刻不可知，按下停止不能判断真实点火一定不会发生。若在该页提供停止，操作者会把它当成已经阻止点火的保证，这是危险的。菜单上的停止只负责采样：取消未完成的采集，并在 TF sync/close 后结束记录。它不是“一定不会点火”的依据。采集端收到采集或组合 STOP 时，仍会把 MCU 信号拉低并清除准备状态；这是附带动作，不能据此判断外部点火一定没有发生。故障拉低和定时截止仍然保留。
 
 ## 7. 四行GUI及完整触发流程
 
-OLED128×64，每行16像素；ASCII宽6、所需中文子集宽12，UTF-8缓存每行64字节。默认中文，`ST_UI_CHINESE=0`编译英文。旋转选择，短按确认，800ms长按返回；超过四项滚动，光标保持可见，空白不参与选择。
+OLED128×64，每行16像素；ASCII宽6、所需中文子集宽12，UTF-8缓存每行64字节。“状态与设置 → 语言”本地即时切换中英文。上电默认中文，`ST_UI_CHINESE=0` 可将上电默认值设为英文。旋转选择，短按确认，800ms长按返回；超过四项滚动，光标保持可见，空白不参与选择。
 
-主页依次“仅采集 / 采集与点火 / 仅点火 / 状态与设置”，默认第一项。进入所有子菜单默认反色“返回”。采集与组合均为“返回 / 开始·状态 / 停止 / 传感器设置”；仅输出为“返回 / 开始·状态 / 空 / 空”。传感器设置为“返回 / 置零 / 重新标定 / 自动置零”。状态菜单滚动显示返回、链路、电池、TF、质量、ADC、MCU VDDA、恢复连接、查询传感器。VDDA不称为遥控电池电压。
+主页依次“仅采集 / 采集与点火 / 仅点火 / 状态与设置”，默认第一项。进入所有子菜单默认反色“返回”。采集与组合均为“返回 / 开始·状态 / 停止 / 传感器设置”；仅点火为“返回 / 开始·状态 / 空 / 空”，故意没有停止。停止只停止采样，不能用来判断真实点火一定不会发生。传感器设置为“返回 / 置零 / 重新标定 / 自动置零”。状态与设置菜单滚动显示返回、链路、TF、ADC、质量、传感器、恢复连接和语言。VDDA不称为遥控电池电压。
 
 | 用户/运行事件 | 发出的协议与处理 |
 |---|---|
@@ -153,7 +167,7 @@ OLED128×64，每行16像素；ASCII宽6、所需中文子集宽12，UTF-8缓存
 | 仅输出开始 | 独立ARM确认及独立FIRE确认；准备、控制中、已结束分别显示 |
 | 明确确认控制动作 | COMMAND/20 FIRE仅发送一次；丢回复查询原ID，不自动重放 |
 | 有限动作自然结束 | 本地截止，随后QUERY得到终态；仅输出显示已结束，组合继续采集 |
-| 采集/组合停止，含START未确认 | 更高ID的COMMAND/2；取消待完成START、撤销授权/输出，TF sync/close后RESULT完成 |
+| 采集/组合停止，含START未确认 | 更高ID的COMMAND/2。只表示停止采样：取消待完成START，TF sync/close后RESULT完成。仅点火页故意没有此项。真实启动时刻不可知，不能凭停止判断一定不会真实点火。采集端会附带拉低MCU信号并清除准备，这不构成点火已被阻止 |
 | 普通返回/长按返回/状态过期/重连 | 只导航或恢复通信，不发送采集STOP；退出未执行的FIRE确认可发DISARM撤销准备 |
 | 传感器设置进入/显示 | QUERY/4，之后最多每2秒刷新；置零确认发COMMAND/4 action7，开关发action8 |
 | 重新标定进入/操作 | QUERY/2或COMMAND/3，返回四片DATA/2；保存持久化前不宣称已保存 |

@@ -3,6 +3,7 @@
 #include "st_nv.h"
 #include "st_fatfs_worker.h"
 #include "st_cal_system.h"
+#include "st_reference.h"
 #include "ff.h"
 #include "diskio.h"
 #include <stdio.h>
@@ -346,7 +347,7 @@ static void cooperative_storage_test(void)
       "never reenters FatFs, 3000 records without drop, clean STOP");
 }
 
-static void trf_logger_test(void)
+static void csv_logger_test(void)
 {
     const uint32_t sample_count = 2100;
     const uint64_t start_us = UINT64_C(4294968000);
@@ -363,19 +364,21 @@ static void trf_logger_test(void)
     FIL file;
     UINT count = 0;
     C(f_mount(&fs, "", 1) == FR_OK);
-    C(f_open(&file, "DATA_000000.TXT", FA_WRITE | FA_CREATE_NEW) == FR_OK);
+    C(f_open(&file, "DATA_000000.CSV", FA_WRITE | FA_CREATE_NEW) == FR_OK);
     C(f_write(&file, existing, sizeof existing - 1u, &count) == FR_OK &&
       count == sizeof existing - 1u);
     C(f_close(&file) == FR_OK);
 
     st_fatfs_worker worker;
-    FatFsWorker_InitTrf(&worker, true);
-    FatFsTrfLogSummary summary;
-    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_UNAVAILABLE);
+    FatFsWorker_InitCsv(&worker, true);
+    FatFsCsvLogSummary summary;
+    C(FatFsWorker_CheckCsvLog(&worker, &summary) == FATFS_CSV_CHECK_UNAVAILABLE);
     st_log_config config = {.adc_clock_hz = ST_ADC_CLOCK_HZ,
                             .rate_millihz = ST_ADC_RATE_MILLIHZ,
                             .boot_epoch = 1,
                             .gain_ch0 = 1,
+                            .calibration_valid = true, .wire_count = 4, .profile_id = 1,
+                            .profile_version = 1, .zero_raw = 7, .nano_newtons_per_count = -125000000,
                             .clock_verified = true};
     Log_ApplyAds1220Metadata(&config, true, 0);
     st_logger *logger = malloc(sizeof(*logger));
@@ -388,7 +391,7 @@ static void trf_logger_test(void)
         st_fatfs_worker_step(&worker);
     }
     C(logger->state == ST_CAPTURING);
-    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_UNAVAILABLE);
+    C(FatFsWorker_CheckCsvLog(&worker, &summary) == FATFS_CSV_CHECK_UNAVAILABLE);
 
     for (uint32_t i = 0; i < sample_count; i++)
     {
@@ -409,26 +412,29 @@ static void trf_logger_test(void)
         st_fatfs_worker_step(&worker);
     }
     C(logger->state == ST_IDLE && logger->have_durable && !worker.opened);
-    C(FatFsWorker_CheckTrfLog(&worker, &summary) == FATFS_TRF_CHECK_OK);
-    C(!strcmp(summary.name, "DATA_000001.TXT") && summary.samples == sample_count - 2u &&
+    C(FatFsWorker_CheckCsvLog(&worker, &summary) == FATFS_CSV_CHECK_OK);
+    C(!strcmp(summary.name, "DATA_000001.CSV") && summary.samples == sample_count - 2u &&
       summary.skipped == 2u && summary.first_raw == -150);
 
     char line[32], expected[32];
     C(f_open(&file, summary.name, FA_READ) == FR_OK && f_size(&file) == summary.bytes);
+    const char title[] = "Time (s),Force (N)\r\n";
+    C(f_read(&file, line, sizeof title - 1u, &count) == FR_OK &&
+      count == sizeof title - 1u && !memcmp(line, title, count));
     for (uint32_t i = 0; i < sample_count; i++)
     {
         if (i == 4 || i == 7)
             continue;
         uint32_t elapsed_us = (i + (i >= 8 ? 1u : 0u)) * 507u;
-        int length = snprintf(expected, sizeof expected, "%lu.%06lu,%ld\r\n",
+        int length = snprintf(expected, sizeof expected, "%lu.%06lu,%.6f\r\n",
                               (unsigned long)(elapsed_us / 1000000u),
-                              (unsigned long)(elapsed_us % 1000000u), (long)((int32_t)i - 150));
+                              (unsigned long)(elapsed_us % 1000000u), (157.0 - (double)i) * 0.125);
         C(length > 0 && (size_t)length < sizeof line);
         C(f_read(&file, line, (UINT)length, &count) == FR_OK && count == (UINT)length &&
           !memcmp(line, expected, (size_t)length));
     }
     C(f_eof(&file) && f_close(&file) == FR_OK);
-    C(f_open(&file, "DATA_000000.TXT", FA_READ) == FR_OK &&
+    C(f_open(&file, "DATA_000000.CSV", FA_READ) == FR_OK &&
       f_size(&file) == sizeof existing - 1u);
     C(f_read(&file, line, sizeof existing - 1u, &count) == FR_OK &&
       count == sizeof existing - 1u && !memcmp(line, existing, count));
@@ -437,7 +443,7 @@ static void trf_logger_test(void)
     st_diskio_bind(NULL);
     free(logger);
     free(disk);
-    G("TR_F long filename, collision protection, relative seconds and signed raw values, "
+    G("SI CSV long filename, collision protection, relative seconds and signed force in newtons, "
       "timestamp gaps, invalid rows skipped, clean STOP and readback");
 }
 
@@ -763,18 +769,21 @@ static void cal_wire_action(st2_server *server, uint16_t id, st_cal_action actio
 static void cal_dma_window(st_cal_system *system, uint64_t *now, int32_t raw, uint32_t seq)
 {
     *now += system->service.policy.settle_us;
-    for (unsigned i = 0; i < 16; i++)
+    for (unsigned i = 0; i < system->service.policy.samples; i++)
     {
         st_capture c = {.time_us = *now, .sequence = seq + i};
         c.bytes[0] = (uint8_t)((uint32_t)raw >> 16);
         c.bytes[1] = (uint8_t)((uint32_t)raw >> 8);
         c.bytes[2] = (uint8_t)raw;
         C(st_cal_input_offer_isr(&system->endpoint.input, &c));
+        if ((i + 1u) % 16u == 0)
+            st_cal_endpoint_step(&system->endpoint);
         *now += 500;
     }
     st_cal_endpoint_step(&system->endpoint);
 }
-static void cal_wire_candidate(st_cal_system *s, st2_server *server, uint16_t *id, uint64_t *now)
+static void cal_wire_candidate(st_cal_system *s, st2_server *server, uint16_t *id, uint64_t *now,
+                               int32_t loaded_raw)
 {
     cal_wire_action(server, (*id)++, ST_CAL_ACTION_BEGIN, *now);
     cal_wire_action(server, (*id)++, ST_CAL_ACTION_ZERO, *now);
@@ -782,10 +791,9 @@ static void cal_wire_candidate(st_cal_system *s, st2_server *server, uint16_t *i
     C(s->service.workflow.state == ST_CAL_LOAD_READY);
     cal_wire_action(server, (*id)++, ST_CAL_ACTION_REFERENCE, *now);
     cal_wire_action(server, (*id)++, ST_CAL_ACTION_LOAD, *now);
-    cal_dma_window(s, now, 2000, 200);
-    C(s->service.workflow.state == ST_CAL_REVIEW);
+    cal_dma_window(s, now, loaded_raw, 200);
 }
-static void cal_end_to_end(void)
+static void cal_end_to_end(bool card_managed)
 {
     uint8_t *disk = calloc(8192, 512);
     C(disk != NULL);
@@ -803,6 +811,14 @@ static void cal_end_to_end(void)
     st_cal_system *s = malloc(sizeof(*s));
     C(logger && s);
     st_cal_profile model = st_cal_test_profile();
+    if (card_managed)
+    {
+        CardCalibrationProfile card = Sensor_GetCardProfile();
+        C(st_cal_binding_valid(card.binding) && card.binding.wire_count == 4 &&
+          !card.binding.sensor_id && !card.binding.rated_force_nn);
+        model.binding = card.binding;
+        model.policy = card.policy;
+    }
     st_cal_binding b = model.binding;
     uint64_t now = 1000000;
     st_log_config cfg = {.adc_clock_hz = b.adc_clock_hz,
@@ -811,8 +827,8 @@ static void cal_end_to_end(void)
                          .gain_ch0 = b.gain0,
                          .gain_ch1 = b.gain1,
                          .clock_verified = true,
-                         .simulated = true};
-    Log_ApplyAds1220Metadata(&cfg, false, 0);
+                         .simulated = b.simulated};
+    Log_ApplyAds1220Metadata(&cfg, b.pga_bypass, 0);
     st_logger_init(logger, cfg, st_fatfs_port(&worker));
     st2_server server;
     st2_server_init(&server, logger, (st2_nv_port){0}, (st2_timing){10000, 2200, 2500, 100000, 4},
@@ -823,7 +839,8 @@ static void cal_end_to_end(void)
     C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) ==
       ST_CAL_DISK_EMPTY);
     uint16_t id = 1;
-    cal_wire_candidate(s, &server, &id, &now);
+    cal_wire_candidate(s, &server, &id, &now, 2000);
+    C(s->service.workflow.state == ST_CAL_REVIEW);
     C(!s->active.valid && !logger->config.calibration_valid);
     uint16_t save_id = id++;
     cal_wire_action(&server, save_id, ST_CAL_ACTION_SAVE, now);
@@ -838,7 +855,8 @@ static void cal_end_to_end(void)
     cal_wire_action(&server, id++, ST_CAL_ACTION_CANCEL, now);
     C(bus.operations == before && s->active.revision == 1 &&
       s->service.workflow.state == ST_CAL_CANCELLED);
-    cal_wire_candidate(s, &server, &id, &now);
+    cal_wire_candidate(s, &server, &id, &now, 2000);
+    C(s->service.workflow.state == ST_CAL_REVIEW);
     bus.fail_at = bus.operations + 1;
     cal_wire_action(&server, id++, ST_CAL_ACTION_SAVE, now);
     C(s->active.revision == 1 && s->service.workflow.state == ST_CAL_FAILED &&
@@ -851,7 +869,91 @@ static void cal_end_to_end(void)
     C(f_mount(&fs, "", 1) == FR_OK);
     st_cal_profile reloaded = {0};
     st_cal_fatfs_init(&s->disk, &worker, logger, b);
-    C(st_cal_fatfs_open(&s->disk, &reloaded) == ST_CAL_DISK_VALID && reloaded.revision == 1);
+    C(st_cal_fatfs_open(&s->disk, &reloaded) == ST_CAL_DISK_VALID && reloaded.revision == 1 &&
+      reloaded.binding.card_managed == card_managed);
+    if (card_managed)
+    {
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) ==
+          ST_CAL_DISK_VALID && s->active.nano_newtons_per_count == reloaded.nano_newtons_per_count);
+        cal_wire_candidate(s, &server, &id, &now, 1001);
+        C(s->service.workflow.error == ST_CAL_SPAN && s->active.revision == 1);
+        cal_wire_candidate(s, &server, &id, &now, -1000);
+        C(s->service.workflow.state == ST_CAL_REVIEW);
+        cal_wire_action(&server, id++, ST_CAL_ACTION_SAVE, now);
+        C(s->active.revision == 2 && s->active.nano_newtons_per_count < 0);
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) ==
+          ST_CAL_DISK_VALID && s->active.revision == 2 && s->active.loaded_raw == -1000);
+        /* Install the actual file supplied to the user on the emulated TF card. */
+        char seed_path[sizeof __FILE__ + 32] = __FILE__;
+        strcpy(seed_path + strlen(seed_path) - strlen("test_storage.c"), "ZNHM-IIX-50/NOM0.BIN");
+        FILE *seed = fopen(seed_path, "rb");
+        uint8_t record[32];
+        C(seed && fread(record, 1, sizeof record, seed) == sizeof record && fgetc(seed) == EOF);
+        C(fclose(seed) == 0);
+        FIL file;
+        UINT size;
+        C(f_open(&file, "NOM0.BIN", FA_WRITE | FA_CREATE_NEW) == FR_OK &&
+          f_write(&file, record, sizeof record, &size) == FR_OK && size == sizeof record &&
+          f_close(&file) == FR_OK);
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) == ST_CAL_DISK_VALID);
+        C(s->service.scale.nominal && s->service.scale.unit == ST_RANGE_KGF &&
+          s->service.scale.range_milli == 50000 && s->service.scale.sensitivity_uv_v == 1500);
+        st2_cal_port ep = st_cal_endpoint_port(&s->endpoint);
+        C(!ep.prepare_start(ep.ctx)); /* A nominal slope needs a measured zero. */
+        uint8_t command[14] = {7};
+        C(ep.request(ep.ctx, command));
+        for (unsigned i = 0; i < ST_ZERO_WINDOW_SAMPLES; ++i)
+        {
+            now += 507;
+            st_capture sample = {.sequence = i, .time_us = now, .bytes = {0, 0, 40}};
+            C(st_cal_input_offer_isr(&s->endpoint.input, &sample));
+            st_cal_endpoint_step(&s->endpoint);
+        }
+        C(ep.prepare_start(ep.ctx) && logger->config.zero_raw == 40 &&
+          logger->config.nano_newtons_per_count == 38968126);
+        command[0] = 8;
+        command[1] = 1;
+        C(ep.request(ep.ctx, command));
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) == ST_CAL_DISK_VALID);
+        C(s->endpoint.auto_zero && s->service.scale.nominal && s->disk.scale_generation == 2);
+        command[0] = ST_SCALE_WRITE;
+        command[1] = 0;
+        command[2] = ST_RANGE_KGF;
+        st_put32(command + 3, 50000);
+        st_put16(command + 7, 1500);
+        C(ep.request(ep.ctx, command));
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) == ST_CAL_DISK_VALID);
+        C(!s->service.scale.nominal && s->service.scale.sensitivity_uv_v == 1500 &&
+          s->active.revision == 2 && s->active.loaded_raw == -1000 && s->disk.scale_generation == 3);
+        /* A torn replacement of the latest settings reopens the previous complete copy. */
+        C(f_open(&file, "NOM0.BIN", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK &&
+          f_write(&file, record, 13, &size) == FR_OK && size == 13 && f_close(&file) == FR_OK);
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) == ST_CAL_DISK_VALID);
+        C(s->service.scale.nominal && s->endpoint.auto_zero && s->disk.scale_generation == 2);
+        C(f_mount(NULL, "", 0) == FR_OK);
+        memset(disk, 0, 8192u * 512u);
+        make_fat16(disk);
+        C(f_mount(&fs, "", 1) == FR_OK);
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) ==
+          ST_CAL_DISK_EMPTY && !s->active.valid && !logger->config.calibration_valid);
+        st_cal_profile legacy = reloaded;
+        legacy.binding.card_managed = false;
+        legacy.binding.verified = true;
+        legacy.binding.sensor_id = 123;
+        legacy.binding.config_id = 456;
+        legacy.binding.rated_force_nn = (uint64_t)legacy.reference_force_nn;
+        legacy.policy.max_span_counts = 5;
+        legacy.policy.min_delta_counts = 10;
+        legacy.revision = 1;
+        st_cal_fatfs_init(&s->disk, &worker, logger, legacy.binding);
+        C(st_cal_fatfs_open(&s->disk, &s->active) == ST_CAL_DISK_EMPTY);
+        uint8_t bytes[ST_CAL_PROFILE_BYTES];
+        st_cal_storage port = st_cal_fatfs_storage(&s->disk);
+        C(st_cal_profile_encode(&legacy, bytes) && port.save(port.ctx, bytes));
+        C(st_cal_system_init(s, logger, &worker, &server, b, model.policy, &now, cal_clock) ==
+          ST_CAL_DISK_VALID && s->active.binding.card_managed &&
+          s->active.nano_newtons_per_count == legacy.nano_newtons_per_count);
+    }
     C(f_mount(NULL, "", 0) == FR_OK);
     st_diskio_bind(NULL);
     free(s);
@@ -867,10 +969,11 @@ unsigned st_test_storage(unsigned *out)
     block_tests();
     diskio_tests();
     fatfs_logger_test();
-    trf_logger_test();
+    csv_logger_test();
     cooperative_storage_test();
     cal_fatfs_test();
-    cal_end_to_end();
+    cal_end_to_end(false);
+    cal_end_to_end(true);
     nv_tests();
     nv_powercuts();
     *out += groups;

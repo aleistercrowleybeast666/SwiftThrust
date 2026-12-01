@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "st_project_config.h"
 
 typedef enum { HAL_OK, HAL_ERROR } HAL_StatusTypeDef;
 typedef enum { GPIO_PIN_RESET, GPIO_PIN_SET } GPIO_PinState;
@@ -126,23 +127,26 @@ static ADC_TypeDef adc1;
 #define DMA2_Stream0_IRQn 56
 #define DMA2_Stream5_IRQn 68
 #define SPI1_IRQn 35
-#define ST_ADC_RATE_WINDOW_US 500000u
-#define ST_ADC_FRESH_US 10000u
 enum { ST_IDLE, ST_STARTING, ST_CAPTURING, ST_FAULT };
 static SPI_HandleTypeDef ads_spi, rf_spi;
 static DMA_HandleTypeDef ads_rx, ads_tx;
 static TIM_HandleTypeDef timer;
 static ADC_HandleTypeDef vref_adc;
 static struct { uint32_t drdy_edges; } capture;
-static struct { unsigned state; _Atomic(bool) capture_enabled; } logger;
+static struct { unsigned state, errors; _Atomic(bool) capture_enabled; } logger;
 static struct { struct { int input; } endpoint; } calibration;
-static int ignition, debug, radio;
+static int ignition, debug;
+static struct { uint32_t peer_received_ms; bool have_peer_status; } server;
+static struct { uint32_t mv; bool valid; } supply;
+static struct { uint32_t age_ms; } supply_view;
+static struct { bool failed; } radio, ads;
+static struct { bool fault; } block;
 static volatile st_capture latest;
 static volatile uint32_t latest_version;
 static uint32_t seen_version, rate_sequence, measured_rate_millihz;
 static uint64_t last_valid_us, rate_time_us;
 static bool capture_owner, source_fault, nv_capture_paused, rate_ok, rate_checked;
-static bool app_ready, servicing, clock_fault;
+static bool app_ready, servicing, clock_fault, clock_ready, mounted, calibration_locked;
 
 static unsigned checks, order, clocks, irq_enables[80], irq_disables[80], priorities[80];
 static struct
@@ -298,6 +302,8 @@ static void st_cal_input_error_isr(void *input) { C(input == &calibration.endpoi
 static st_adc_sample st_adc_decode(const uint8_t *bytes) { return (st_adc_sample){bytes[0]}; }
 static bool st_ref_rate_ok(uint32_t edges, uint64_t elapsed) { return edges > 0u && elapsed > 0u; }
 static void st_logger_stop(void *owner) { C(owner == &logger); ++stop_calls; }
+static unsigned st_logger_error_count(const void *owner) { C(owner == &logger); return logger.errors; }
+static bool cal_locked(void *ctx) { (void)ctx; return calibration_locked; }
 static void st_logger_service(void *owner, uint64_t now) { C(owner == &logger && now <= now_us); ++service_calls; }
 static void voltage_step(uint32_t ms, uint64_t us) { C(ms == (uint32_t)(us / 1000u)); }
 static void st_debug_service(void *owner) { C(owner == &debug); }
@@ -429,10 +435,40 @@ static void BoardModel_CheckPauseResume(void)
     fast_service();
     C(source_fault && source_errors == 1u && cal_errors == 1u && stop_calls == 1u && quiesce_calls == 1u);
 }
+static void BoardModel_CheckOutputConditions(void)
+{
+    BoardModel_ResetService();
+    clock_ready = supply.valid = mounted = true;
+    supply.mv = ST_VDDA_MIN_MV;
+    supply_view.age_ms = 0;
+    card_level = GPIO_PIN_RESET;
+    now_us = (uint64_t)(UINT32_MAX - ST_LINK_SLOW_MS) * 1000u;
+    server.peer_received_ms = (uint32_t)(now_us / 1000u);
+    C(!Ignition_CheckLocal(NULL, 1));
+    server.have_peer_status = true;
+    C(Ignition_CheckLocal(NULL, 1));
+    C(!Ignition_CheckLocal(NULL, 2));
+    logger.state = ST_CAPTURING;
+    last_valid_us = now_us;
+    C(!Ignition_CheckLocal(NULL, 1) && Ignition_CheckLocal(NULL, 2));
+    now_us += (uint64_t)(ST_LINK_LOST_MS - 1u) * 1000u;
+    last_valid_us = now_us;
+    C(Ignition_CheckLocal(NULL, 2));
+    now_us += 1000u;
+    C(!Ignition_CheckLocal(NULL, 2) && logger.state == ST_CAPTURING);
+    logger.state = ST_IDLE;
+    C(!Ignition_CheckLocal(NULL, 1));
+    server.peer_received_ms = (uint32_t)(now_us / 1000u);
+    radio.failed = true;
+    C(!Ignition_CheckLocal(NULL, 1));
+    radio.failed = false;
+    C(Ignition_CheckLocal(NULL, 1));
+}
 int main(void)
 {
     BoardModel_CheckGpio();
     BoardModel_CheckPauseResume();
-    printf("PASS actual acquisition board GPIO/SPI/EXTI/NV functions: %u assertions; PB3/4/5 SPI1, PB6 CS, PA4..7 LEDs, PA9 card detect, PA15 DRDY, pause/resume and clock-fault IRQ fence. Host interface model only.\n", checks);
+    BoardModel_CheckOutputConditions();
+    printf("PASS actual acquisition board GPIO/SPI/EXTI/NV and output conditions: %u assertions; PB3/4/5 SPI1, PB6 CS, PA4..7 LEDs, PA9 card detect, PA15 DRDY, pause/resume, clock-fault IRQ fence and peer timeout in both output modes. Host interface model only.\n", checks);
     return 0;
 }

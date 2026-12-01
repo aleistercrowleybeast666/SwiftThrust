@@ -1,11 +1,11 @@
-2026-11-07T17:10:37.334488+00:00
+2026-12-01T15:54:18.313312+00:00
 Host-only synthetic regression. No MCU/RF/SD/OLED hardware accessed.
 PASS ADS1220 actual capture/HAL model: 189 assertions; 3-byte DMA, IRQ identity, timestamps, gaps, idle faults, abort, generation/STOP fencing, SPI/CS timing, CSS discard/calibration invalidation, HAL rebind. No hardware accessed.
 
 PASS actual debug UART HAL + board IRQ (F411 USART2 PA2/PA3 AF7): 661 assertions; init, TX/RX, ring overflow/wrap, retained buffer, sticky errors. Host HAL model only.
 PASS actual debug UART HAL + board IRQ (G071 USART1 PA9/PA10 AF1): 661 assertions; init, TX/RX, ring overflow/wrap, retained buffer, sticky errors. Host HAL model only.
 
-PASS actual acquisition board GPIO/SPI/EXTI/NV functions: 137 assertions; PB3/4/5 SPI1, PB6 CS, PA4..7 LEDs, PA9 card detect, PA15 DRDY, pause/resume and clock-fault IRQ fence. Host interface model only.
+PASS actual acquisition board GPIO/SPI/EXTI/NV and output conditions: 150 assertions; PB3/4/5 SPI1, PB6 CS, PA4..7 LEDs, PA9 card detect, PA15 DRDY, pause/resume, clock-fault IRQ fence and peer timeout in both output modes. Host interface model only.
 
 PASS actual board CSS/NMI callbacks: 13 assertions; dispatch, immediate cutoff request, ADC fence, sticky source fault, capture disabled, one source error. Host interfaces only.
 
@@ -28,7 +28,7 @@ PASS R1 legacy compatibility: lost ACK recovered by fresh actual STATUS / stale-
 PASS R1 legacy compatibility: immutable retries / retry interval and attempt budget / bounded transaction timeout
 PASS R1 legacy compatibility: new boot cancels pending / old-boot command and old STATUS rejected
 PASS R1 legacy compatibility: mutated/truncated packets and unknown type never change acquisition
-PASS R8 actual C four-row renderer framebuffer previews
+PASS R8 128x64 C renderer framebuffer previews
 PASS SSD1306 init/display-on-after-clear / 0x3C / address window / 16-byte chunks / retained buffer / bus fault
 PASS encoder wrap/detents / button bounce / held-at-boot suppression / one event per press
 PASS ADS1220 RESET settle / 4-byte WREG-RREG / START / POWERDOWN drain / reinitialize / exact 2072-clock Turbo period
@@ -41,7 +41,8 @@ PASS debug UART foreground queue / nonblocking busy / retained TX bytes / 256B-p
 PASS R8 seven logical types / exact lengths / 32-bit IDs / every byte corruption and truncation / explicit R7 rejection
 PASS R8 Pair/UID isolation / resumed session after loss and controller reboot / no NV writes or file restart / acquisition reboot UNKNOWN
 PASS R8 duplicate result cache / conflicting and old transactions / IDs cross65535 / STATUS cannot complete START / late reply cannot replace STOP
-PASS R8 real ADC details render / lowercase z raster / controller battery label / common ID / frozen two-part DATA / reorder / duplicate / late view cannot replace new query
+PASS R8 live ADC details when idle / unavailable age / quality counters / golden raster / two-part snapshot, reordering and late reply fencing
+PASS R8 inline diagnostic wait, explicit sensor failure, zero/auto-zero result and bounded details timeout
 PASS R8 exact2s heartbeat / independent STATUS sequence / bidirectional receipt ACK / old ACK does not refresh LED age
 PASS R8 four fixed rows / default BACK / safe confirmation / output no STOP or blank cursor / scrolling / task labels / UTF8 / long-short button / 4s-7s LED
 PASS STOP ordering: lost/late START ACK, STOP before delayed START, STARTING/REC/source-cancel, same-ID retries, held close, lost terminal ACK, IDLE status cannot confirm, explicit restart
@@ -49,14 +50,19 @@ PASS STOP sync failure reports FAILED, never CLOSED or restart-ready
 PASS STOP bounded retries/timeout, already-IDLE barrier, retained uncertainty blocks START, explicit same-ID retry recovers lost completion
 PASS STOP fresh-state gate, queue expiry across timer wrap, malformed completion rejected, failed reconnect retains intent, explicit reconnect cancels without START replay
 PASS R8 BACK navigation preserves recording task
+PASS R8 new pure capture from confirmed idle / recovered status, TF and STOP guards / default BACK
 PASS block DMA-aligned retained bounce / unaligned caller / two-sector roundtrip / bounds / wrap timeout / removal / frozen tick / latched failure
 PASS real FatFs diskio interface / unbound and wrong drive / geometry / unknown erase size / read-write-sync / hot removal
 PASS unmodified FatFs R0.12c + real worker + logger + diskio on synthetic RAM FAT16 / 1500 records / file size / per-record CRC / END / durable close (no physical SD)
+PASS SI CSV long filename, collision protection, relative seconds and signed force in newtons, timestamp gaps, invalid rows skipped, clean STOP and readback
 PASS cooperative real FatFs/worker/diskio: 2kHz model continues in sector waits, logger service never reenters FatFs, 3000 records without drop, clean STOP
 PASS cal real FatFs two1KiB files / prepare-sync-seal-sync-close-readback / startup reload / capture guard / every sector IO fail with0-17-511B torn writes / old file byte-exact / uncertain commit reconciled / config rebind never revives stale profile / legacy ADC migration preserves latest old slot
 PASS cal end-to-end compact RF command -> readonly DMA queue -> service -> real FatFs/diskio -> verified active -> START metadata / duplicate SAVE no IO / cancel and injected write failure retain old / remount reload (synthetic card only)
+PASS cal end-to-end compact RF command -> readonly DMA queue -> service -> real FatFs/diskio -> verified active -> START metadata / duplicate SAVE no IO / cancel and injected write failure retain old / remount reload (synthetic card only)
 PASS NV explicit blank provisioning / alternating slots / reopened counter / paired identity mismatch / monotonic peer counter / assigned epoch range exhaustion
 PASS NV simulated cut at all97 byte boundaries / no automatic rollback from damaged programmed slot / committed-but-error skips used counter / bad CRC / unverified storage / read failure
+PASS missing SENSOR.CFG across radio / file message replaces sample count / local return without a command / invalid configuration and stale link remain distinct
+PASS force settings menu / range units / signed sensitivity / radio read-save and deduplication
 PASS R8 stable512 session zero / raw unchanged / permanent slope-zero isolated / SZR1 compatible header / no running adjustment / off restores calibration / gap-timeout-cancel
 PASS actual reference START preparation: saved coefficients in first STLOG header, source guard, wizard cancel, source cancel during STARTING, restart and raw-only path
 PASS cal real-DMA tap queue / raw bytes unchanged / stale edge discard / uint32 wrap / bounded drain / overflow and DMA-error reject candidate / capture busy preserves active
@@ -73,100 +79,107 @@ PASS ignition IGNITION_REQUEST_BYTES/35B codec, full transport roundtrip, CRC/MA
 PASS ignition UNBOUND rejection, UNKNOWN physical inputs, DISARM cannot confirm closure, cache isolation, high-water fence and retired epochs
 PASS ignition frozen full-query reorder/retry, conservative grant deadline, FIRE exactly one transmission, uncertain result and DISARM preemption
 PASS ignition local key provisioning without echo / malformed and busy rejection
-PASS bound signal: 10s ARM expiry/wrap, mode binding, one configured simulation pulse, duplicate FIRE, lockout, DISARM fence, local fault and reconnect cutoff
+PASS bound signal: 10s ARM expiry/wrap, mode binding, one configured simulation pulse, duplicate FIRE, lockout, DISARM fence, local fault, expiry during output setup and reconnect cutoff
+PASS combined auto-zero hold: one delayed pulse, cancel on DISARM/local/lease/session, late FIRE rejected, immediate start when the hold is zero
+PASS R8 output task distinguishes failed start and aborted pulse; DISARM preserves FAILED
+PASS R8 receives distinct authenticated reason codes for lease expiry and local revocation
 PASS R8 output simulation: independent default-BACK ARM/FIRE / one execution / no STOP menu / navigation no replay / eight state previews
 PASS controller PA3 divider, independent circuit acceptance, VDDA compensation and stale/error rejection
 PASS battery PC0 divide-by-two/VDDA compensation, 4/3/2/1 LEDs, lower half 1Hz blink, filter/hysteresis, stale/invalid OFF
-PASS total: 63 groups, 60110 assertions; host sizeof(logger)=41776, sizeof(oled)=1104
+PASS total: 72 groups, 70921 assertions; host sizeof(logger)=41776, sizeof(oled)=1104
 
 PASS Python exporter: clean/uncalibrated/calibrated/SZR1-and-old-header-compatibility/invalid-ADC/truncated-tail/record-CRC/header-CRC/exclusive-output
 PASS ADS1220 ADC1 metadata / exact conversion period / absent second channel / legacy ADS131M02 dual-channel export / invalid single-channel slot rejection
-R8 previews: four fixed rows, home, three modes, default BACK confirmation, sensor settings, scrollable status, calibration and eight output task states (synthetic values).
-FatFs R0.12c external SDK SHA256: 511a87724dadd27a358bac32e37e66d6808eeb514eb773734f18878ed731b3dc
+R8 128x64 previews: dual voltage and link bar, home and task tiles, default BACK confirmation, sensor settings, status and calibration (synthetic values).
+FatFs R0.12c ff.c SHA256: 511a87724dadd27a358bac32e37e66d6808eeb514eb773734f18878ed731b3dc
+FatFs R0.12c ccsbcs.c SHA256: 263bdbedc0ac6d94ee7fb964bd0bd70a2b61c70476710cc1748f3c618825b47d
 Source SHA256:
-5571c8d8356b504a59f67eeb1e2d5cf7cc36e6d94a331f7911aa0dc3becbe9b9 Acquisition/src/st_ads.c
-2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29 Acquisition/src/st_auto_link.c
-dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d Acquisition/src/st_battery.c
-ad108c5001481ea463dc8c09d05c13c6f6fe8d46789c806523aa01ca2ff83cce Acquisition/src/st_block.c
-62b9da3a3756fe7b65cb9dbcb16fa3d5fe27c56615d6f8f37e216c181f709674 Acquisition/src/st_cal.c
-a43d3157fe80b972d67854d5d58eaf85c1f85b8db410759d4d51154b7a45fb9d Acquisition/src/st_cal_endpoint.c
-975c605e05a924e4530d26ccddcb00563e214c135f78cc53b9e9e1f017b4fd44 Acquisition/src/st_cal_input.c
-9356e7ba2b2b199a14c4ae8dfeee5b117dfd4d2f8919e0f6e5073bb010096d50 Acquisition/src/st_cal_service.c
-7890a758ab3add4fa5d3eefd7442cbd3f0c8c81d9c4e2353e3aa15d292bb2055 Acquisition/src/st_cal_view.c
-400ec1bacf9af385fbc83de4d61b94f2ff41210c723f057d939c0877fd8d7795 Acquisition/src/st_console.c
-34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8 Acquisition/src/st_core.c
-5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64 Acquisition/src/st_debug.c
-706d8ee3bb95b903922f43e1e0e5765c925c1e8876ee6feeb001b22d4dd3a7f6 Acquisition/src/st_frame.c
-4bdd16a974de09d5ef109d73a1844b2bab8cc36f2e7ab5ef5b567330a7b2c99a Acquisition/src/st_ignition.c
-aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c Acquisition/src/st_journal.c
-de8a4538955f70cbabbc2c318e5c8b6ff682dc1a0b455b8e3e1b2c4d106b0b5b Acquisition/src/st_link2.c
-4220f26a50a181659fa08ea14b1c2c2ace2170e8b1630a41c0a12963efd7e008 Acquisition/src/st_link_runtime.c
-6b34e2c4f57e18e7b17b56ecdc92a2f46d0c524ed516198dc0d36214fe4f9681 Acquisition/src/st_logger.c
-a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102 Acquisition/src/st_nv.c
-cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4 Acquisition/src/st_pairing.c
-cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9 Acquisition/src/st_protocol.c
-c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166 Acquisition/src/st_radio.c
-5ab07f909e1adcbbaac75109bf0b04b7ef865670cc38525c9fc3d73e87811950 Acquisition/src/st_reference.c
-ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df Acquisition/src/st_session_zero.c
-55aa38ad94a91d5db562c07e8e116a4b602a3f2707eff2f4ff89c4efd81121d5 Controller/src/st_cal_remote.c
-ccfb2ae7e61d2e54776ac8f906fcf2dd8f3b08081dd7ee6091d2db562d0780ec Controller/src/st_cal_ui.c
-b62c7def77658e989c69bcd0f32140aa61b619ce8e1b11519661cefd78061f9c Controller/src/st_oled.c
-27a24bcdf91bb661ecb672c7c7008d643e8474c80d27e05fc1d8bba370111688 Controller/src/st_raster.c
-7fb36903e44832e27806854b1788f411a2cb6deb0c88c1bf8c102d0658f8b029 Controller/src/st_ui.c
-7e08be8a67c956087c181601f496325e72f47f491bb37159df2cf441b31422ed Controller/src/st_ui2.c
+7869d2fee31e667331be12bf7cf9c5bf93d1ec2237f0ee2423ce2faa6de09496 Acquisition/APP/Src/st_console.c
+13514c167817b4c43f3b7386e4281cc58e65de906b0180d66384059ff6b2c0a0 Acquisition/APP/Src/st_reference.c
+34cb14a08f5ec03b7f706fa0e5afd34585e9a30143bc7ed6cd38d560f581acb8 Acquisition/Common/Src/st_core.c
+5a83f4be52f3d1f5cf6150d40e104ff9be3754a68794df27618fb4a78ceb1a64 Acquisition/Common/Src/st_debug.c
+5571c8d8356b504a59f67eeb1e2d5cf7cc36e6d94a331f7911aa0dc3becbe9b9 Acquisition/Devices/Src/st_ads.c
+dfaeccb9c4a30cf78307047c89f1bdd134c346ff48dfa02d6e5f20fc39e5538d Acquisition/Devices/Src/st_battery.c
+c9752823c363767545a93556bbe19c5f8648bce656b7b0715509298d09e94166 Acquisition/Devices/Src/st_radio.c
+2314f94f8a83a40ab0040f3d7742ff20e4709f000744c9cda97fe48c08e80f29 Acquisition/Modules/Src/st_auto_link.c
+ad108c5001481ea463dc8c09d05c13c6f6fe8d46789c806523aa01ca2ff83cce Acquisition/Modules/Src/st_block.c
+70102b42e03690b7e0d82b14863842b7c9b49e5c3c19f85699c871126443d452 Acquisition/Modules/Src/st_cal.c
+17c087e03ae30254295e11dceb5a5b98ba923a2267d4a0b5c4547c69dbc71b16 Acquisition/Modules/Src/st_cal_endpoint.c
+975c605e05a924e4530d26ccddcb00563e214c135f78cc53b9e9e1f017b4fd44 Acquisition/Modules/Src/st_cal_input.c
+ab0ba5aec1fda55401890da8915a1ead81d86903cf9694079fce131a8aff7d31 Acquisition/Modules/Src/st_cal_service.c
+496dcf0b2d32ba4955f517892ac34560555c40885d7d7e47c6f891a159269c06 Acquisition/Modules/Src/st_cal_view.c
+c41c6b65669a160149b4a601464bbe092f145cfe5a6e7cd0234e5cd442cadcfa Acquisition/Modules/Src/st_frame.c
+1bc6eccccdb3c7af724520474717b7dfef32646aea949d43ad83040e14f1b1df Acquisition/Modules/Src/st_ignition.c
+aa19671b7c7a0206c6c14c027661043bbe88b3ec5ef4ce06042238fd718d8b1c Acquisition/Modules/Src/st_journal.c
+801e652213c92b2e0cbb45746ec3fc2973ccb47dfbbf8b2ed40c5a67c2cfbd0d Acquisition/Modules/Src/st_link2.c
+ee64680346612afcdd411ea4b8db3f4be9f021284a1ab741539597e3ee06cfbb Acquisition/Modules/Src/st_link_runtime.c
+6b34e2c4f57e18e7b17b56ecdc92a2f46d0c524ed516198dc0d36214fe4f9681 Acquisition/Modules/Src/st_logger.c
+a0ca0ca424f70d8c875eeb140884fd7a0c36e376e9a7c753312f028b69150102 Acquisition/Modules/Src/st_nv.c
+cc563ab4618ab53c6b2a2bdb928217a1f310f630cf80a0cc1d3069aab88b7ef4 Acquisition/Modules/Src/st_pairing.c
+cf4674098beea581aed9c8ee120a39e6ee2768600ae5c1e391f1fcf10d5d35c9 Acquisition/Modules/Src/st_protocol.c
+ed81cf3426421f58d531d466168d56ed3be1c84d2a28cb3703e30fd4ac21b2df Acquisition/Modules/Src/st_session_zero.c
+e93e4d8e38490f3f187168872d2f2a586cddb59571868f7f35e28a7055ce72c2 Controller/APP/Src/st_cal_ui.c
+8c4d63e6220de64129160c478aad51cf847f246b1ec08ba743bf0763503d46a6 Controller/APP/Src/st_raster.c
+99a80256c14bacffcb9ff6716e89380fe86bd3865a13cf05b88d8f5445653541 Controller/APP/Src/st_ui.c
+539f66633cec4e453657bf5b3c218cd65afc419ef10ad7ae4600dc172103ebc5 Controller/APP/Src/st_ui2.c
+b62c7def77658e989c69bcd0f32140aa61b619ce8e1b11519661cefd78061f9c Controller/Devices/Src/st_oled.c
+7df253cfb2d0d4318952352b36ec77bb913a76cb682d3456cd3c473f634b5378 Controller/Modules/Src/st_cal_remote.c
 bd423410290c533af04dc69111e59f16072a1cd62e12a9cad6ee210a4ab35816 Common/Src/st_task.c
-22c5514ec1c7a2cc86a2466b98b2bae06da136c213cc64f0148bafb2898d01dc Models/test_core.c
+d8d52d13ecc120ed27f43332c38677571571a1cd46771166cce256efaf243084 Models/test_core.c
 59ba8d46a359f969a9d59d236b78248819c2ebade44b74a4621cd15b743cb1c3 Models/test_lowlevel.c
-2ecbc50c29c011e57a6f3136dee5eecb21b2c2892713e9add019e1435f16b4fd Models/test_r2.c
-fa2a612fdc2993d52f193a0437f95b8b79e3c8d8be688a7a5db01df7094fbaa1 Models/test_stop.c
-e86df69fe16bcef264b68843f7cefa3d459b1e6c03c47361891221cd85a15398 Models/test_storage.c
-2abbfbd85ad2d00594836e815b7f5e2e334d188500c8f5c0ff35bf0651e5c1ae Models/test_calibration.c
-6e83666d557634404362aa74afba3ba436f98a0f4e957d9796df1e7465545121 Acquisition/ports/st_diskio.c
-87e5ffc80c69b2c81d49f33be98d96f2ac05975d536d4e0356d829d79e37f33f Acquisition/ports/st_fatfs_worker.c
-19420ba3e5de4d2b17ebd033b9b019326e2393663529efb55ceb3708f773dee6 Acquisition/ports/st_cal_fatfs.c
-60d9b0979d97ab00b6f2910fe9a43ea53e59ad8bfcd6e7a10e4e269f2fde7884 Acquisition/ports/st_cal_system.c
-bdd608006de1ce0bb7df2bc50bff953b41ee2b26b079c174b9ebdd1eb1da97ec Models/test_cal_integration.c
-f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e Acquisition/vendor/tiny_aes/aes.c
-6118d1c25f8f6025c1325dbb7da4e29e9b6614a813e988127b1db964aef77aff Models/test_ignition.c
+d174f48a60c87c0378db356ea2a31ea4da11415c3e0fabc5388c21462190cb76 Models/test_r2.c
+29fe7b7320e45a6fc43a2ca323ea780ee62d5a1e2360103f9f94f8459331ca15 Models/test_stop.c
+a4692e77ffbdf8df375bede03f5a00278d8f457986edba36b5cecac82347d6a1 Models/test_storage.c
+4bf8863b9bbdec93f2f4ac8702e6fecd9459db174db7f3eecdf1969c5d1c209b Models/test_calibration.c
+6e83666d557634404362aa74afba3ba436f98a0f4e957d9796df1e7465545121 Acquisition/FATFS/Target/st_diskio.c
+d78b44c635849ddc5237c76e63dc0e76e6d714a86994fdfc002bc002b0e7e305 Acquisition/FATFS/App/st_fatfs_worker.c
+e4be5e4807677dfd4dd4ee67162b82b3b18cab4dab3c9deb2dd7e693ca039626 Acquisition/FATFS/App/st_cal_fatfs.c
+e4881104db9be61bdc5ca39d96a216de9bd422a91a72754cb080977876b4b1e9 Acquisition/FATFS/App/st_cal_system.c
+97e264d13121004948f13aecacad7d6d86f2a03fa3b20e13434d9ee74df65a69 Models/test_cal_integration.c
+f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e Acquisition/Middlewares/Third_Party/tiny_aes/aes.c
+d9ccbecd625e507d057d92dc47fa844deaec20e1d82ce17d9ac1d4307cffed6a Models/test_ignition.c
 63448d0132a422e86e7ebac2b5978fdac03a3d5ef18ca8cb4d3021c1283471a7 Models/test_battery.c
-601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce Acquisition/vendor/semtech_sx128x/sx128x.c
-b34ebf67ffe17b2cc2730b857bf0bfc61c3416f9a694e219c22906a62d0bdef3 Common/Inc/st_project_config.h
+601b65e1b20b1f634495ab481e10d5ae9e3ca39b6b88eef46dcafdc72146a8ce Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.c
+c5ddfe6c087e274e1f9a67a585983c66942c62e58d236976c2e9e119188c10f4 Acquisition/APP/Inc/st_console.h
+3c30d15897e7b57a261bf178afe44b90a0c55b5eeb559f499886866f63860b5f Acquisition/APP/Inc/st_reference.h
+85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81 Acquisition/BSP/Inc/st_ads_hal.h
+1121cfcfec7038a67719fe93cbf9054a62986ba715d65416905b3afc5bdd02e4 Acquisition/BSP/Inc/st_bsp.h
+5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff Acquisition/BSP/Inc/st_debug_uart_hal.h
+e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43 Acquisition/BSP/Inc/st_f4_capture.h
+8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3 Acquisition/BSP/Inc/st_flash_journal.h
+cbabb0c708a7abbacdabe7426bca0b4239f97e8872a79198cc5e39da54cb219c Acquisition/BSP/Inc/st_ignition_f4.h
+fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039 Acquisition/BSP/Inc/st_radio_hal.h
+5e35ce2640cfefcd0dc9be30a4428072523198b2db7f087965ca6ed8fb5d8d28 Acquisition/Common/Inc/st_core.h
+1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8 Acquisition/Common/Inc/st_debug.h
+1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6 Acquisition/Devices/Inc/st_ads.h
+efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f Acquisition/Devices/Inc/st_battery.h
+a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a Acquisition/Devices/Inc/st_radio.h
+28407186a173a5ee0c19ffc064e8132a33b1edac5151ed372a51eb829325c066 Acquisition/FATFS/App/st_cal_fatfs.h
+4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a Acquisition/FATFS/App/st_cal_system.h
+e2eb9410cb410a2c8d413a72bd75c766639ab01f6d4521ffa42b9c6f8cbf1e0c Acquisition/FATFS/App/st_fatfs_worker.h
+ba3ea9271c15c60da74e2f5dd33808be71d1a62fb46909713d3f17e39902f92b Acquisition/FATFS/Target/ffconf.h
+662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23 Acquisition/FATFS/Target/st_diskio.h
+e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c Acquisition/FATFS/Target/st_sdio_hal.h
+df7ca50435c762d15574eb3f28cfe8d205e1ce144f2f2485fbd47781ee198f85 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x.h
+7d6e914f94bc04f0624456846842b46da917abac65101e8e9c113f09b93f96e2 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_hal.h
+76789662727b0d0df8d0a9dfb3bf64fd063bed72fdd4d25b5e688c826f09ccb9 Acquisition/Middlewares/Third_Party/semtech_sx128x/sx128x_regs.h
+1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb Acquisition/Modules/Inc/st_auto_link.h
+1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f Acquisition/Modules/Inc/st_block.h
+de117ab00e6b49cbb16b924f17d3351859588e8f71663c7aa596a54255c3f201 Acquisition/Modules/Inc/st_cal.h
+99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff Acquisition/Modules/Inc/st_cal_endpoint.h
+8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc Acquisition/Modules/Inc/st_cal_input.h
+13c6f3dd12c5659f8de1c0e7762cc519c76d9a1c88b4b5b17f3677f2fd2ddcbf Acquisition/Modules/Inc/st_cal_service.h
+4c46555018c9077eb4fe732500703f7f67b6be797b7231aa021a6b35f7ac6bcf Acquisition/Modules/Inc/st_ignition.h
+648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379 Acquisition/Modules/Inc/st_journal.h
+b7386e0c4a6517fe977f54960f5649b5f3b5e3af7a66d2019e6a8c3af34014f0 Acquisition/Modules/Inc/st_link2.h
+e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e Acquisition/Modules/Inc/st_link_runtime.h
+a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004 Acquisition/Modules/Inc/st_nv.h
+0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998 Acquisition/Modules/Inc/st_pairing.h
+6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23 Acquisition/Modules/Inc/st_session_zero.h
+1cc9968627d41ee495688cf538e2235c4fcb0d418e37533ae0d768f3af35532c Common/Inc/st_project_config.h
 8832cfeda61dbaa392bcba2900726be52411e968f8720cab43c336257b2ef1b4 Common/Inc/st_task.h
-1d96b6bbaaef4baa47dbfdfcc3e69871213ca1626525ef407a0f38799875b0e6 Acquisition/include/st_ads.h
-1d2455020db65d946b3fe387df5f79ec0e806e0f167aa67d6bf6a77f11f841cb Acquisition/include/st_auto_link.h
-efdffafea5a8a8a3dc9c4670c6698103466d92e40fbb5414e2bb672a8401b88f Acquisition/include/st_battery.h
-1f520f2c4af4a711850a2f8145928c499cc20869af7db7e6edba1d2a8d3c121f Acquisition/include/st_block.h
-7e0b3695a4d22eacf05c4da881cd892239e0ef2a77a9a456b453feb013211954 Acquisition/include/st_bsp.h
-b4650fb9ca4e3dcaab7ec8829ca71e11f257c970b66ef38dce48eec755eb811c Acquisition/include/st_cal.h
-99037c6f0d68d2f665b3c26c257e1f1279e71a462cb8dcaf9d4f2ea4f0e2cbff Acquisition/include/st_cal_endpoint.h
-8387596958af2008d26c24bf544a8b4acab494a8f87a84a767d512d4c554e6cc Acquisition/include/st_cal_input.h
-14130280ebe0f0916659995255eee18cebf552c9a26b490d083c86915ad1ef89 Acquisition/include/st_cal_service.h
-425247ce9f76d52c62207b6ee2537a9166aedfd99aa49454161e04ff5513fd07 Acquisition/include/st_console.h
-ddfd1574e37b2aa533f3aa5039527baa25f68f863cdbe18e385c6ff247603e4f Acquisition/include/st_core.h
-1761f0eb5bd3d7f208afe2b45b29a9a9d9e363ce7602d67a07cc4698a88855d8 Acquisition/include/st_debug.h
-bf981039dd031969ec3f82d71a964ef79f9fa47edc2aba1dd7f591771c8299d3 Acquisition/include/st_ignition.h
-648c5ebabf9244f3b6c3f85425848c98755893c4c1a1361fa0f9063039ee9379 Acquisition/include/st_journal.h
-9ed899446c5b27443a6cff5f9659008727cf7d22222ab71a03103793010ca35a Acquisition/include/st_link2.h
-e7a70c2297077ca718f2816e96e04a0306faba3523c0b53d0c0b7376d86d472e Acquisition/include/st_link_runtime.h
-a5e4240c40b5254c7bdda55c6f35c01b6b39027aa1b40a66d9e5ae835eef8004 Acquisition/include/st_nv.h
-0d82b065bd80fa4076507a88799e74d6d9fd40b6c77461ae2590a20d4c7ee998 Acquisition/include/st_pairing.h
-a88e812907445919bf457438a9f383afdedf3b7c7479bae2520e8fe02b0a6a6a Acquisition/include/st_radio.h
-38af03585c3c697480a7a80eecaf829bf6acceeda7a518bb20aed5a3c18754eb Acquisition/include/st_reference.h
-6f3ed3611a6788bffa27337480f67fca799db07f3bd0da863a7c57755f4bae23 Acquisition/include/st_session_zero.h
-30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c Controller/include/st_cal_remote.h
-1d8f1982c0640b346fd265d51def2573a8138bb6a23eea543edf290a365753e3 Controller/include/st_cal_ui.h
-363e2672f6563b39813364cb96dd76a53dfd56b967a21f14ff74de0a59eb37ff Controller/include/st_controller_bsp.h
-271053b0a615626fc1589f663cd293aeebfbf6d294ea2e895248c47635b36b76 Controller/include/st_ui.h
-34ea22cf74dc2c21172929a7d8373cced945b1803ef56e52d7127fb1f42973f7 Acquisition/ports/fatfs_config/ffconf.h
-85de47de0e74d7ca747cc98b1fd280e4d9832eaba34a5773cc9b0292f9076b81 Acquisition/ports/st_ads_hal.h
-62dbb53f6006ec81b2e8b6377d1e0c05a2d481c1e3a43e3d6d407d83fb766715 Acquisition/ports/st_cal_fatfs.h
-4a3122f62160dac4bda0d096f9dc90748edd9e148f45ff14ebd6e6d6c396e73a Acquisition/ports/st_cal_system.h
-5c04e442413ed6566f499b28b67269557a39e74e58b056f3097200f96de5d7ff Acquisition/ports/st_debug_uart_hal.h
-662a3913c0448783c542acea6e0df7cdf6099056bdf23cbb68698721dd7d4e23 Acquisition/ports/st_diskio.h
-e5834ba75098c703db3bdfa8631088dda7f3be34a5833ca8764346b5842c0a43 Acquisition/ports/st_f4_capture.h
-e0b2e383aac4a8bd007380a39a45fa676b57a6821bbc6dfe608c619bd7d44b5b Acquisition/ports/st_fatfs_worker.h
-8c6c5a0cb817b5b0e4932ade79da4fa2e521d0a73dff12c09c8cb37f941485a3 Acquisition/ports/st_flash_journal.h
-2a56b15aa4c3835ac538e1a5bb6d557b163f25e5c5f300ebd3be7f93e9323e4f Acquisition/ports/st_ignition_f4.h
-fa923aa7c2a52717d2ae0949638f3d23e6bc70293eca590010a9d2d64a2a4039 Acquisition/ports/st_radio_hal.h
-e85db3429979fcdd3af1fccfde74bbc41caba2c899f92bd244e47fd03771127c Acquisition/ports/st_sdio_hal.h
-4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091 Controller/ports/st_g0_oled.h
+82f685bd264efa422c959b6756bdc4fe294a3ea696b648084fb3812a2cece449 Controller/APP/Inc/st_cal_ui.h
+b28a81b22895835640ee1e6c97b2e208f250de94de14de79617400333e287f87 Controller/APP/Inc/st_ui.h
+958dcfcaa1966847870c834ec33d10bed7653a1567c689a560ae10c9ed1ccb38 Controller/BSP/Inc/st_controller_bsp.h
+4df686d9b35d953204b1ed779c9c26abd41d5942586ce58527eafcfa5093b091 Controller/BSP/Inc/st_g0_oled.h
+30ef1772fe0d57d35d328755643f9adc8bf32db7ce3264723e7cae5675bd5b8c Controller/Modules/Inc/st_cal_remote.h

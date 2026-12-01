@@ -16,13 +16,15 @@ typedef enum
 } st_ui_page;
 typedef enum
 {
-    ST_UI_STATUS_BACK,
+    ST_UI_STATUS_RECONNECT,
+    ST_UI_STATUS_SCALE,
     ST_UI_STATUS_LINK_TEST,
     ST_UI_STATUS_TF,
     ST_UI_STATUS_ADC,
     ST_UI_STATUS_QUALITY,
     ST_UI_STATUS_SENSOR,
-    ST_UI_STATUS_RECONNECT,
+    ST_UI_STATUS_LANGUAGE,
+    ST_UI_STATUS_BACK,
     ST_UI_STATUS_COUNT
 } StUiStatusItem;
 typedef enum
@@ -39,7 +41,16 @@ typedef enum
     ST_UI_NOTICE_LINK,
     ST_UI_NOTICE_STATE,
     ST_UI_NOTICE_RECONNECT,
-    ST_UI_NOTICE_CONNECT
+    ST_UI_NOTICE_CONNECT,
+    ST_UI_NOTICE_SYNC,
+    ST_UI_NOTICE_WAIT,
+    ST_UI_NOTICE_DONE,
+    ST_UI_NOTICE_TIMEOUT,
+    ST_UI_NOTICE_REJECTED,
+    ST_UI_NOTICE_TF,
+    ST_UI_NOTICE_ADC,
+    ST_UI_NOTICE_RADIO,
+    ST_UI_NOTICE_STOP
 } st_ui_notice;
 typedef struct
 {
@@ -53,6 +64,8 @@ typedef struct
     uint32_t ignition_target;
     uint32_t ignition_poll_ms;
     uint32_t sensor_poll_ms;
+    uint32_t link_generation, request_id;
+    unsigned notice_item;
     st_ui_notice notice;
     st_cal_ui *calibration;
 } st_ui;
@@ -123,6 +136,7 @@ typedef enum
 } StButtonEvent;
 StButtonEvent Button_Update(st_button *, bool pressed, uint32_t now_ms);
 const char *Ui_Text(const char *chinese, const char *english);
+void Ui_ToggleLanguage(void);
 unsigned Ui_GetItemCount(const st_ui *);
 
 typedef struct

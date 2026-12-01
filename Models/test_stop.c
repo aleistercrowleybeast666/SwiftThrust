@@ -373,6 +373,53 @@ static void ui_messages(void)
     free(f);
     G("R8 BACK navigation preserves recording task");
 }
+static void Task_CheckNewCaptureAfterUnknown(void)
+{
+    fixture *f = init();
+    st2_client *client = &f->client;
+    st_ui_model model;
+    unsigned width;
+    client->task = f->server.task = (StTask){.mode = ST_TASK_CAPTURE, .state = ST_TASK_UNKNOWN};
+    client->flags = (uint8_t)(ST_IDLE | (ST2_TF_FAULT << 3));
+    f->ui.mode = ST_TASK_CAPTURE;
+    f->ui.selection = 1;
+    C(!st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && f->ui.notice == ST_UI_NOTICE_TF);
+    client->flags = (uint8_t)(ST_IDLE | (ST2_TF_READY << 3));
+    client->need_recovery = true;
+    C(!st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && f->ui.notice == ST_UI_NOTICE_SYNC);
+    client->need_recovery = false;
+    st_ui2_service(&f->ui, client, 0);
+    C(f->ui.notice == ST_UI_NOTICE_NONE);
+    client->stop = ST2_STOP_UNCONFIRMED;
+    C(!st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && f->ui.notice == ST_UI_NOTICE_STOP);
+    st_ui2_render(&f->ui, client, (st_voltage_view){0}, 0, &model);
+    C(!strcmp(model.task_state, Ui_Text("停止待定", "STOP ?")));
+    C(Ui_ValidateText(model.task_state, &width) == UI_TEXT_OK && width <= 61);
+    client->stop = ST2_STOP_NONE;
+    C(!st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && f->ui.notice == ST_UI_NOTICE_ADC);
+    client->flags |= 64u;
+    uint8_t wire[ST2_MAX], reply[ST2_MAX];
+    size_t n;
+    C(!st2_client_tx_due(client, 0, wire, &n) && f->opens == 0);
+    C(!st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && f->ui.page == ST_UI_CONFIRM);
+    st_ui2_render(&f->ui, client, (st_voltage_view){0}, 0, &model);
+    C(model.layout == ST_UI_LAYOUT_TASK && model.inverse_row == 0);
+    C(!strcmp(model.title, Ui_Text("开始采样", "START SAMPLING")) &&
+      !strcmp(model.rows[0], Ui_Text("返回", "BACK")) &&
+      !strcmp(model.rows[1], Ui_Text("确认", "OK")));
+    C(Ui_ValidateText(model.title, &width) == UI_TEXT_OK && width <= 124);
+    C(!st_ui2_handle(&f->ui, ST_UI_NEXT, client, 0) && !client->pending && f->opens == 0);
+    C(st_ui2_handle(&f->ui, ST_UI_PRESS, client, 0) && client->pending);
+    C(st2_client_tx_due(client, 0, wire, &n));
+    C(decode(wire, n).mode == ST_TASK_CAPTURE);
+    size_t m = st2_server_receive(&f->server, wire, n, measurement(f), 0, reply);
+    C((decode(reply, m).flags & 7u) == ST2_ACCEPTED);
+    C(st2_client_receive(client, reply, m, 0) && f->logger.state == ST_STARTING);
+    advance(f, ST_CAPTURING);
+    C(f->opens == 1);
+    free(f);
+    G("R8 new pure capture from confirmed idle / recovered status, TF and STOP guards / default BACK");
+}
 unsigned st_test_stop(unsigned *out)
 {
     ordering();
@@ -380,6 +427,7 @@ unsigned st_test_stop(unsigned *out)
     uncertainty();
     freshness_and_cancel();
     ui_messages();
+    Task_CheckNewCaptureAfterUnknown();
     *out += groups;
     return checks;
 }

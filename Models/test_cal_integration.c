@@ -164,6 +164,47 @@ static void query(fixture *f)
     C(st2_client_cal_command(&f->client, NULL, now_ms(f)));
     exchange(f, false);
 }
+static void Calibration_TestMissingFile(void)
+{
+    fixture *f = malloc(sizeof(*f));
+    C(f != NULL);
+    init(f);
+    f->binding = (st_cal_binding){0};
+    f->service.policy = (st_cal_policy){0};
+    st_cal_ui ui;
+    st_cal_ui_init(&ui, st_cal_remote_port(&f->remote));
+    st_cal_panel panel;
+    query(f);
+    st_cal_ui_render(&ui, &panel);
+    C(!ui.view.configured && strcmp(panel.rows[1], Ui_Text("请更新采集端", "UPDATE ACQ FIRMWARE")));
+
+    f->service.setup_error = ST_CAL_CONFIG_FILE_MISSING;
+    query(f);
+    st_cal_ui_render(&ui, &panel);
+    C(!strcmp(panel.rows[1], Ui_Text("请更新采集端", "UPDATE ACQ FIRMWARE")));
+    ui.page = ST_CAL_UI_WAIT_ZERO;
+    st_cal_ui_render(&ui, &panel);
+    C(!panel.rows[2][0] && panel.inverse_row == 0);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && st_cal_ui_handle(&ui, ST_CAL_UI_BACK, true));
+    C(!f->client.pending);
+
+    f->service.setup_error = ST_CAL_TF_MOUNT_FAILED;
+    query(f);
+    st_cal_ui_render(&ui, &panel);
+    C(!strcmp(panel.rows[1], Ui_Text("TF卡挂载失败", "TF MOUNT FAILED")));
+    f->service.setup_error = ST_CAL_TF_ABSENT;
+    query(f);
+    st_cal_ui_render(&ui, &panel);
+    C(!strcmp(panel.rows[1], Ui_Text("未插TF卡", "NO TF CARD")));
+
+    f->now += (ST_LINK_LOST_MS + 1u) * UINT64_C(1000);
+    st_cal_ui_render(&ui, &panel);
+    C(ui.view.error == ST_CAL_LINK && strcmp(panel.rows[1], Ui_Text("未插TF卡", "NO TF CARD")));
+    free(f);
+    G("missing SENSOR.CFG across radio / file message replaces sample count / local return without "
+      "a command / invalid configuration and stale link remain distinct");
+}
 static void prepare(fixture *f)
 {
     request(f, ST_CAL_ACTION_BEGIN, NULL);
@@ -286,11 +327,13 @@ static void uncertainty_tests(void)
     C(f != NULL);
     init(f);
     prepare(f);
+    f->endpoint.zero = (StSessionZero){.state = ST_ZERO_READY, .mean = 12345};
     request(f, ST_CAL_ACTION_SAVE, NULL);
     uint8_t wire[ST2_MAX], reply[ST2_MAX];
     size_t n = st2_encode(&f->client.request, wire);
     C(st2_server_receive(&f->server, wire, n, (st2_measurement){0}, f->now, reply) == 35);
     C(f->active.revision == 2 && f->saves == 1); /* all replies lost */
+    C(f->endpoint.zero.state == ST_ZERO_IDLE);
     st2_client_tx_accepted(&f->client);
     st2_client_tx_done(&f->client, now_ms(f), 0);
     C(!st2_client_tx_due(&f->client, now_ms(f) + f->client.timing.ack_rto_ms, wire, &n));
@@ -533,8 +576,83 @@ static void session_zero_tests(void)
     G("R8 stable512 session zero / raw unchanged / permanent slope-zero isolated / SZR1 compatible "
       "header / no running adjustment / off restores calibration / gap-timeout-cancel");
 }
+static bool Scale_SaveTestSettings(void *ctx, StScaleConfig config)
+{
+    fixture *f = ctx;
+    C(Scale_IsConfigValid(config));
+    f->saves++;
+    return !f->fail_save;
+}
+static void Scale_TestSettingsMenu(void)
+{
+    fixture *f = malloc(sizeof(*f));
+    C(f != NULL);
+    init(f);
+    f->service.save_scale = Scale_SaveTestSettings;
+    f->service.scale = (StScaleConfig){.unit = ST_RANGE_KGF, .range_milli = 50000,
+                                      .sensitivity_uv_v = 1500};
+    st_cal_ui ui;
+    st_cal_panel panel;
+    st_cal_ui_init(&ui, st_cal_remote_port(&f->remote));
+    st_ui menu;
+    st_ui_init(&menu);
+    st_ui_attach_calibration(&menu, &ui);
+    menu.page = ST_UI_STATUS;
+    C(menu.selection == ST_UI_STATUS_RECONNECT);
+    C(!st_ui2_handle(&menu, ST_UI_NEXT, &f->client, now_ms(f)) && menu.selection == ST_UI_STATUS_SCALE);
+    (void)st_ui2_handle(&menu, ST_UI_PRESS, &f->client, now_ms(f));
+    C(menu.page == ST_UI_CALIBRATION && menu.parent == ST_UI_STATUS && f->client.pending);
+    exchange(f, false);
+    st_cal_ui_render(&ui, &panel);
+    C(ui.scale_loaded && ui.view.scale_supported && !ui.scale_draft.nominal);
+    C(strstr(panel.rows[2], "kgf") && strstr(panel.rows[3], "50.000"));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.scale_draft.nominal);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.scale_draft.unit == ST_RANGE_GF &&
+      ui.scale_draft.range_milli == 0);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.page == ST_CAL_UI_SCALE_RANGE);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.editing);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && !ui.editing);
+    for (unsigned i = 0; i < 4; ++i)
+        C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.scale_draft.range_milli == 1000);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.page == ST_CAL_UI_SCALE_SENS);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true));
+    for (unsigned i = 0; i < 4; ++i)
+        C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.scale_draft.sensitivity_uv_v == 2500);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.scale_draft.sensitivity_uv_v == -2500);
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_NEXT, true));
+    C(!st_cal_ui_handle(&ui, ST_CAL_UI_PRESS, true) && ui.page == ST_CAL_UI_SCALE_SAVING);
+    exchange(f, true);
+    st_cal_ui_render(&ui, &panel);
+    C(f->saves == 1 && ui.view.scale.nominal && ui.view.scale.unit == ST_RANGE_GF &&
+      ui.view.scale.range_milli == 1000 && ui.view.scale.sensitivity_uv_v == -2500);
+    C(!strcmp(panel.rows[1], Ui_Text("配置已保存", "SETTINGS SAVED")));
+    C(!st_ui2_handle(&menu, ST_UI_PRESS, &f->client, now_ms(f)) && menu.page == ST_UI_STATUS);
+    StScaleConfig config = ui.view.scale;
+    config.unit = ST_RANGE_KGF;
+    config.range_milli = 1;
+    C(Scale_GetNominalSlope(config) == Scale_GetNominalSlope(ui.view.scale));
+    config.unit = ST_RANGE_KN;
+    int64_t slope = Scale_GetNominalSlope(config);
+    config.unit = ST_RANGE_N;
+    config.range_milli = 1000;
+    C(slope < 0 && slope == Scale_GetNominalSlope(config));
+    free(f);
+    G("force settings menu / range units / signed sensitivity / radio read-save and deduplication");
+}
 unsigned st_test_cal_integration(unsigned *out)
 {
+    Calibration_TestMissingFile();
+    Scale_TestSettingsMenu();
     session_zero_tests();
     first_application_start();
     input_tests();
