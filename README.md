@@ -10,6 +10,16 @@
 
 *Underline RETLDC 0.1.0 曲线视图，点击图片可查看原图。* [查看 Underline 项目](https://github.com/aleistercrowleybeast666/Underline_RETLDC)
 
+## 实物与外壳
+
+左侧蓝色设备是手持端，右侧灰色设备是采集端。V15 外壳模型包含两端的 STL 打印件、STEP 模型和 FreeCAD 源文件。
+
+<p align="center">
+  <a href="docs/images/swiftthrust-hardware.jpg"><img src="docs/images/swiftthrust-hardware.jpg" width="400" alt="蓝色手持端与灰色采集端的实物照片"></a>
+</p>
+
+[下载 V15 外壳模型](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_Final_V15.zip) · [下载装配视频（1 分 21 秒）](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_V15_Assembly.mp4)
+
 ## 测量与数据
 
 | 环节 | SwiftThrust 的处理方式 |
