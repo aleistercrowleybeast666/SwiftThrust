@@ -20,7 +20,7 @@
   <a href="docs/images/swiftthrust-hardware.jpg"><img src="docs/images/swiftthrust-hardware.jpg" width="400" alt="蓝色手持端与灰色采集端的实物照片"></a>
 </p>
 
-[下载 V15 外壳模型](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_Final_V15.zip) · [下载装配视频（1 分 21 秒）](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_V15_Assembly.mp4) · [两端 PCB](hardware/pcb/README.md)
+[硬件发布](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/tag/hardware)：[外壳模型](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/hardware/SwiftTrust_Final_V15.zip) · [装配视频（1 分 21 秒）](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/hardware/SwiftTrust_V15_Assembly.mp4) · [采集端 PCB](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/hardware/SwiftThrust-Acquisition-2026-12-02.epro2) · [手持端 PCB](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/hardware/SwiftThrust-Controller-2026-12-02.epro2) · [PCB 说明](hardware/pcb/README.md)
 
 ## 测量与数据
 
