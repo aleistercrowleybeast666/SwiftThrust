@@ -6,6 +6,8 @@
 
 **SwiftThrust 是一套用于四线应变桥传感器的无线测力采集系统。** 在手持端选择标定方式、空载置零并开始记录。采集板将时间和力直接写入 microSD（TF）卡，取卡即可在 Excel 或 Underline 中查看力随时间变化的曲线。
 
+[下载中文操作手册（Word）](docs/SwiftThrust-采集卡操作手册.docx) · [点火输出](docs/点火输出.md) · [文档目录](docs/README.md)
+
 [![Underline RETLDC 中的推力曲线。横轴为时间，单位秒，纵轴为推力，单位牛顿。](docs/images/underline-force-curve.png)](docs/images/underline-force-curve.png)
 
 *Underline RETLDC 0.1.0 曲线视图，点击图片可查看原图。* [查看 Underline 项目](https://github.com/aleistercrowleybeast666/Underline_RETLDC)
@@ -18,7 +20,7 @@
   <a href="docs/images/swiftthrust-hardware.jpg"><img src="docs/images/swiftthrust-hardware.jpg" width="400" alt="蓝色手持端与灰色采集端的实物照片"></a>
 </p>
 
-[下载 V15 外壳模型](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_Final_V15.zip) · [下载装配视频（1 分 21 秒）](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_V15_Assembly.mp4)
+[下载 V15 外壳模型](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_Final_V15.zip) · [下载装配视频（1 分 21 秒）](https://github.com/aleistercrowleybeast666/SwiftThrust/releases/download/enclosure-v15/SwiftTrust_V15_Assembly.mp4) · [两端 PCB](hardware/pcb/README.md)
 
 ## 测量与数据
 
